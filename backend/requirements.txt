@@ -1,4 +1,10 @@
-fastapi
-uvicorn[standard]
-python-multipart
-pillow
+# Web 框架
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+pillow==13.0.0
+
+# 模型推理（CPU）
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.4.6

@@ -14,6 +14,17 @@ venv/
 *.pth
 *.onnx
 
+# Model weights: keep the directory, never commit large files
+weights/*.pth
+weights/*.onnx
+!weights/.gitkeep
+
+# Test / type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
 # Temporary uploads
 uploads/*
 !uploads/.gitkeep
