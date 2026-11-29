@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -40,12 +41,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.BorderColor
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.CardWhite
+import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.EnglishLabelStyle
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.GreenPrimary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.PageBackground
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextHint
@@ -80,20 +83,17 @@ fun GameScreen(
         modifier = modifier
             .fillMaxSize()
             .background(PageBackground)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 12.dp)
     ) {
-        Spacer(Modifier.height(10.dp))
+        GameHeader()
 
-        Text(
-            text = "垃圾分类挑战",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = "长按卡片，拖到对应的垃圾桶里",
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
             color = TextHint
         )
 
@@ -233,7 +233,7 @@ fun GameScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp),
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = when (state.lastCorrect) {
                 true -> CorrectColor
@@ -305,6 +305,40 @@ fun GameScreen(
     }
 }
 
+/** 标题区：沿用识别页的排版（52dp 行高、左右各 42dp 占位保证标题真正居中） */
+@Composable
+private fun GameHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.size(42.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "垃圾分类挑战",
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary
+            )
+            Text(
+                text = "GARBAGE SORTING",
+                style = EnglishLabelStyle.copy(fontSize = 8.sp, letterSpacing = 0.12.em),
+                color = TextHint
+            )
+        }
+        Box(
+            modifier = Modifier.size(42.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "♻", color = GreenPrimary, fontSize = 27.sp)
+        }
+    }
+}
+
 /** 难度切换的小胶囊，锁定时灰底加 🔒 */
 @Composable
 private fun ModeChip(
@@ -337,8 +371,8 @@ private fun ModeChip(
     ) {
         Text(
             text = if (unlocked) mode.label else "🔒 ${mode.label}",
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = textColor
         )
     }
@@ -360,9 +394,9 @@ private fun StatCell(
             .padding(vertical = 8.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Text(text = label, fontSize = 11.sp, color = TextHint)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextHint)
         Spacer(Modifier.height(2.dp))
-        Text(text = value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = valueColor)
+        Text(text = value, style = MaterialTheme.typography.titleMedium, color = valueColor)
     }
 }
 
@@ -390,9 +424,9 @@ private fun BinCell(
     ) {
         Text(text = emoji, fontSize = 26.sp)
         Spacer(Modifier.height(4.dp))
-        Text(text = name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
+        Text(text = name, style = MaterialTheme.typography.labelLarge, color = color)
         Spacer(Modifier.height(2.dp))
-        Text(text = "拖到这里", fontSize = 10.sp, color = color.copy(alpha = 0.65f))
+        Text(text = "拖到这里", style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.65f))
     }
 }
 
@@ -467,12 +501,11 @@ private fun DraggableCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = item.name,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary
             )
             Spacer(Modifier.height(4.dp))
-            Text(text = "长按住拖到垃圾桶", fontSize = 10.sp, color = TextSecondary)
+            Text(text = "长按住拖到垃圾桶", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         }
     }
 }
