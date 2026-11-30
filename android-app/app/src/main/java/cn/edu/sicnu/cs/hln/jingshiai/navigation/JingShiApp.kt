@@ -79,7 +79,7 @@ fun JingShiApp() {
                 RecognitionScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.GAME) {
-                GameScreen()
+                GameScreen(onExit = { navController.popBackStack() })
             }
             composable(Routes.MINE) {
                 val viewModel: MineViewModel = viewModel()

@@ -1,6 +1,7 @@
 package cn.edu.sicnu.cs.hln.jingshiai.game
 
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,10 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,6 +76,7 @@ private val LockedBackground = Color(0xFFEFF1EF)
 @Composable
 fun GameScreen(
     modifier: Modifier = Modifier,
+    onExit: () -> Unit = {},
     viewModel: GameViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,21 +89,19 @@ fun GameScreen(
         modifier = modifier
             .fillMaxSize()
             .background(PageBackground)
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 12.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 8.dp, bottom = 10.dp)
     ) {
-        GameHeader()
+        GameHeader(onExit = onExit)
 
-        Spacer(Modifier.height(6.dp))
         Text(
             text = "长按卡片，拖到对应的垃圾桶里",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
             color = TextHint
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
 
         // 三档难度：按顺序解锁
         Row(
@@ -127,7 +131,7 @@ fun GameScreen(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         // 得分 / 错误次数 / 进度
         Row(
@@ -148,58 +152,9 @@ fun GameScreen(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // 2×2 垃圾桶
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BinCell(
-                    type = GarbageType.RECYCLABLE,
-                    emoji = "♻️",
-                    name = "可回收物",
-                    color = RecyclableColor,
-                    binBounds = binBounds,
-                    modifier = Modifier.weight(1f)
-                )
-                BinCell(
-                    type = GarbageType.KITCHEN,
-                    emoji = "🍃",
-                    name = "厨余垃圾",
-                    color = KitchenColor,
-                    binBounds = binBounds,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BinCell(
-                    type = GarbageType.HAZARDOUS,
-                    emoji = "⚠️",
-                    name = "有害垃圾",
-                    color = HazardousColor,
-                    binBounds = binBounds,
-                    modifier = Modifier.weight(1f)
-                )
-                BinCell(
-                    type = GarbageType.OTHER,
-                    emoji = "🗑️",
-                    name = "其他垃圾",
-                    color = OtherColor,
-                    binBounds = binBounds,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // 当前卡片：长按后可拖出这一区域
+        // 待分类垃圾放在页面上部，卡片居中，剩余空间全部给它
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -229,11 +184,11 @@ fun GameScreen(
         // 对错提示
         val feedback = state.feedback
         Text(
-            text = feedback ?: " ",
+            text = feedback ?: "长按上方卡片，拖进下方对应的垃圾桶",
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 10.dp),
-            style = MaterialTheme.typography.bodyMedium,
+                .padding(bottom = 6.dp),
+            style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             color = when (state.lastCorrect) {
                 true -> CorrectColor
@@ -241,6 +196,41 @@ fun GameScreen(
                 null -> TextHint
             }
         )
+
+        // 页面底部一排四个垃圾桶，标签直接贴在桶身上
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BinCell(
+                type = GarbageType.RECYCLABLE,
+                name = "可回收物",
+                color = RecyclableColor,
+                binBounds = binBounds,
+                modifier = Modifier.weight(1f)
+            )
+            BinCell(
+                type = GarbageType.KITCHEN,
+                name = "厨余垃圾",
+                color = KitchenColor,
+                binBounds = binBounds,
+                modifier = Modifier.weight(1f)
+            )
+            BinCell(
+                type = GarbageType.HAZARDOUS,
+                name = "有害垃圾",
+                color = HazardousColor,
+                binBounds = binBounds,
+                modifier = Modifier.weight(1f)
+            )
+            BinCell(
+                type = GarbageType.OTHER,
+                name = "其他垃圾",
+                color = OtherColor,
+                binBounds = binBounds,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 
     when (state.phase) {
@@ -305,16 +295,24 @@ fun GameScreen(
     }
 }
 
-/** 标题区：沿用识别页的排版（52dp 行高、左右各 42dp 占位保证标题真正居中） */
+/** 标题区：与识别页同构，左上角返回键退出游戏回到上一页 */
 @Composable
-private fun GameHeader() {
+private fun GameHeader(onExit: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(42.dp))
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onExit),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "‹", color = GreenPrimary, fontSize = 34.sp)
+        }
         Column(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -362,7 +360,7 @@ private fun ModeChip(
 
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(46.dp)
             .clip(shape)
             .background(background)
             .border(1.dp, if (unlocked) BorderColor else LockedBackground, shape)
@@ -371,8 +369,8 @@ private fun ModeChip(
     ) {
         Text(
             text = if (unlocked) mode.label else "🔒 ${mode.label}",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = textColor
         )
     }
@@ -391,42 +389,99 @@ private fun StatCell(
             .clip(RoundedCornerShape(12.dp))
             .background(CardWhite)
             .border(1.dp, BorderColor, RoundedCornerShape(12.dp))
-            .padding(vertical = 8.dp, horizontal = 10.dp),
+            .padding(vertical = 11.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextHint)
-        Spacer(Modifier.height(2.dp))
-        Text(text = value, style = MaterialTheme.typography.titleMedium, color = valueColor)
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        Spacer(Modifier.height(3.dp))
+        Text(text = value, style = MaterialTheme.typography.titleLarge, color = valueColor)
     }
 }
 
-/** 一个垃圾桶投放区，位置写入 [binBounds] 供拖拽判定 */
+/** 一个垃圾桶投放区：用 Canvas 画出桶身，分类名称做成标签贴在桶身上 */
 @Composable
 private fun BinCell(
     type: Int,
-    emoji: String,
     name: String,
     color: Color,
     binBounds: MutableMap<Int, Rect>,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
+    Box(
         modifier = modifier
-            .height(104.dp)
-            .clip(shape)
-            .background(color.copy(alpha = 0.10f))
-            .border(1.5.dp, color.copy(alpha = 0.32f), shape)
-            .onGloballyPositioned { binBounds[type] = it.boundsInRoot() }
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .height(190.dp)
+            .onGloballyPositioned { binBounds[type] = it.boundsInRoot() },
+        contentAlignment = Alignment.Center
     ) {
-        Text(text = emoji, fontSize = 26.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(text = name, style = MaterialTheme.typography.labelLarge, color = color)
-        Spacer(Modifier.height(2.dp))
-        Text(text = "拖到这里", style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.65f))
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            val lidW = w * 0.90f
+            val lidTop = h * 0.16f
+            val lidH = h * 0.09f
+
+            val bodyTopW = w * 0.86f
+            val bodyBottomW = w * 0.70f
+            val bodyTop = lidTop + lidH + h * 0.012f
+            val bodyBottom = h * 0.97f
+
+            // 提手
+            drawRoundRect(
+                color = color.copy(alpha = 0.70f),
+                topLeft = Offset(w / 2 - w * 0.13f, lidTop - h * 0.055f),
+                size = Size(w * 0.26f, h * 0.06f),
+                cornerRadius = CornerRadius(w * 0.035f)
+            )
+            // 桶盖
+            drawRoundRect(
+                color = color,
+                topLeft = Offset((w - lidW) / 2, lidTop),
+                size = Size(lidW, lidH),
+                cornerRadius = CornerRadius(h * 0.018f)
+            )
+            // 桶口阴影
+            drawRect(
+                color = color.copy(alpha = 0.35f),
+                topLeft = Offset((w - bodyTopW) / 2, bodyTop),
+                size = Size(bodyTopW, h * 0.012f)
+            )
+            // 桶身：上宽下窄的梯形
+            val body = Path().apply {
+                moveTo((w - bodyTopW) / 2, bodyTop)
+                lineTo((w + bodyTopW) / 2, bodyTop)
+                lineTo((w + bodyBottomW) / 2, bodyBottom)
+                lineTo((w - bodyBottomW) / 2, bodyBottom)
+                close()
+            }
+            drawPath(body, color.copy(alpha = 0.88f))
+            // 桶身两侧高光
+            drawLine(
+                color = Color.White.copy(alpha = 0.30f),
+                start = Offset((w - bodyTopW) / 2 + w * 0.055f, bodyTop + h * 0.03f),
+                end = Offset((w - bodyBottomW) / 2 + w * 0.075f, bodyBottom - h * 0.03f),
+                strokeWidth = w * 0.022f
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.18f),
+                start = Offset((w + bodyTopW) / 2 - w * 0.055f, bodyTop + h * 0.03f),
+                end = Offset((w + bodyBottomW) / 2 - w * 0.075f, bodyBottom - h * 0.03f),
+                strokeWidth = w * 0.022f
+            )
+        }
+
+        // 分类标签贴在桶身中部
+        Text(
+            text = name,
+            modifier = Modifier
+                .offset(y = 20.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color.White.copy(alpha = 0.94f))
+                .padding(horizontal = 5.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = color
+        )
     }
 }
 
@@ -490,18 +545,18 @@ private fun DraggableCard(
     ) {
         Column(
             modifier = Modifier
-                .width(170.dp)
+                .width(260.dp)
                 .clip(shape)
                 .background(CardWhite)
                 .border(1.dp, BorderColor, shape)
-                .padding(vertical = 18.dp, horizontal = 12.dp),
+                .padding(vertical = 34.dp, horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = item.emoji, fontSize = 42.sp)
-            Spacer(Modifier.height(8.dp))
+            Text(text = item.emoji, fontSize = 72.sp)
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary
             )
             Spacer(Modifier.height(4.dp))
