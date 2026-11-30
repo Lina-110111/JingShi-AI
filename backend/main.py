@@ -11,6 +11,11 @@ from fastapi.responses import JSONResponse
 from app.api.recognize import router as recognition_router
 from app.services.classifier import get_classifier
 
+from app.api.auth import router as auth_router
+from app.api.game import router as game_router
+from app.core.config import CORS_ORIGINS
+from app.core.errors import install_error_handlers
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("jingshi")
 
@@ -42,13 +47,18 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    # 开发阶段默认放开，生产环境请在 .env 里用 CORS_ORIGINS 收紧到具体域名
+    allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+install_error_handlers(app)
+
 app.include_router(recognition_router)
+app.include_router(auth_router)
+app.include_router(game_router)
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
