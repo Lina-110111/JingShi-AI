@@ -22,13 +22,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cn.edu.sicnu.cs.hln.jingshiai.R
+import cn.edu.sicnu.cs.hln.jingshiai.game.GameScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.GameHistoryViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.GameRecordCard
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.HomeScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.KnowledgeScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.MineScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.MineViewModel
-import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.PlaceholderScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionHistoryViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionRecordCard
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionScreen
@@ -79,10 +79,7 @@ fun JingShiApp() {
                 RecognitionScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.GAME) {
-                PlaceholderScreen(
-                    title = "垃圾分类游戏",
-                    description = "游戏模块正在开发中，敬请期待。"
-                )
+                GameScreen(onExit = { navController.popBackStack() })
             }
             composable(Routes.MINE) {
                 val viewModel: MineViewModel = viewModel()
