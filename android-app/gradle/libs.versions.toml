@@ -1,5 +1,5 @@
 [versions]
-agp = "9.4.1"
+agp = "9.3.3"
 # AGP 9 内置 Kotlin 的版本为 2.2.10，Compose 编译器插件版本必须与之一致
 kotlin = "2.2.10"
 coreKtx = "1.19.1"
