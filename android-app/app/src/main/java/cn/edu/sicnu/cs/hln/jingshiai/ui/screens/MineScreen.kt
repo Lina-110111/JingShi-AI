@@ -58,6 +58,7 @@ fun MineScreen(
     user: UserEntity?,
     onOpenRecognitionHistory: () -> Unit,
     onOpenGameHistory: () -> Unit,
+    onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -72,7 +73,7 @@ fun MineScreen(
             .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = 24.dp)
     ) {
-        ProfileCard(user)
+        ProfileCard(user, onOpenLogin)
 
         Spacer(Modifier.height(26.dp))
         SectionTitle("环保数据")
@@ -191,7 +192,7 @@ fun MineScreen(
 
 // 用户信息区域
 @Composable
-private fun ProfileCard(user: UserEntity?) {
+private fun ProfileCard(user: UserEntity?, onOpenLogin: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -233,12 +234,13 @@ private fun ProfileCard(user: UserEntity?) {
             )
         }
         Text(
-            text = "本地账户",
+            text = "登录 / 注册",
             style = MaterialTheme.typography.labelSmall,
             color = GreenPrimary,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(GreenLight)
+                .clickable(onClick = onOpenLogin)
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }

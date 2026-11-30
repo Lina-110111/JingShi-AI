@@ -34,6 +34,10 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionRecordCard
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecordsScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.StatsViewModel
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.AuthViewModel
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.LoginScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.RegisterScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.session.SessionViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.CardWhite
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.GreenLight
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.GreenPrimary
@@ -43,6 +47,10 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextHint
 @Composable
 fun JingShiApp() {
     val navController = rememberNavController()
+
+    // 启动时创建会话 ViewModel，用本地 Token 调用 /auth/me 校验登录状态
+    viewModel<SessionViewModel>()
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -89,7 +97,33 @@ fun JingShiApp() {
                     stats = stats,
                     user = user,
                     onOpenRecognitionHistory = { navController.navigate(Routes.RECOGNITION_HISTORY) },
-                    onOpenGameHistory = { navController.navigate(Routes.GAME_HISTORY) }
+                    onOpenGameHistory = { navController.navigate(Routes.GAME_HISTORY) },
+                    onOpenLogin = { navController.navigate(Routes.LOGIN) }
+                )
+            }
+            composable(Routes.LOGIN) {
+                val viewModel: AuthViewModel = viewModel()
+                val authState by viewModel.uiState.collectAsStateWithLifecycle()
+                LoginScreen(
+                    state = authState,
+                    onLogin = viewModel::login,
+                    onClearError = viewModel::clearError,
+                    onLoginHandled = viewModel::consumeLoginResult,
+                    onLoginSuccess = { navController.popBackStack() },
+                    onOpenRegister = { navController.navigate(Routes.REGISTER) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.REGISTER) {
+                val viewModel: AuthViewModel = viewModel()
+                val authState by viewModel.uiState.collectAsStateWithLifecycle()
+                RegisterScreen(
+                    state = authState,
+                    onRegister = viewModel::register,
+                    onClearError = viewModel::clearError,
+                    onRegisterHandled = viewModel::consumeRegisterResult,
+                    onRegisterSuccess = { navController.popBackStack() },
+                    onBackToLogin = { navController.popBackStack() }
                 )
             }
             composable(Routes.KNOWLEDGE) {
