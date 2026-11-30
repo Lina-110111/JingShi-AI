@@ -1,4 +1,4 @@
-"""模型加载与推理服务
+"""模型加载与推理服务。
 
 使用方式（在 backend 目录下）：
     .\\.venv\\Scripts\\python.exe -m app.services.classifier --image D:\\some\\photo.jpg

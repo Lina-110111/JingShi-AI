@@ -1,7 +1,7 @@
 """图片识别接口：POST /api/v1/recognition/predict。
 
 模型在 main.py 的 lifespan 中通过 get_classifier() 加载一次，存放在 app.state，
-本模块只复用该实例，不在请求中重复加载权重
+本模块只复用该实例，不在请求中重复加载权重。
 """
 
 import asyncio

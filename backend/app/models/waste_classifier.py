@@ -1,7 +1,7 @@
 """净识AI 四分类模型结构定义（与训练导出的权重严格一致）。
 
 训练侧结构：torchvision ResNet50（ImageNet-1K V2 预训练骨干）+ 4 类线性头。
-权重要求：state_dict 直接 load，因此这里不能改动层名或维度
+权重要求：state_dict 直接 load，因此这里不能改动层名或维度。
 """
 
 import torch.nn as nn

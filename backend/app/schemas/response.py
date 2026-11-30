@@ -1,4 +1,4 @@
-"""接口响应数据结构"""
+"""接口响应数据结构。"""
 
 from typing import Dict, Optional
 
