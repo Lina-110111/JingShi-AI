@@ -63,6 +63,11 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
 
+    // 网络：题库和成绩走后端接口
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging)
+
     // 仅 Debug 包含 Compose 预览工具
     debugImplementation(libs.androidx.compose.ui.tooling)
 

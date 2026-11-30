@@ -18,6 +18,9 @@ navigationCompose = "2.10.2"
 # Room 2.8.5；KSP 版本必须与内置 Kotlin 2.2.10 对应
 room = "2.8.5"
 ksp = "2.2.10-2.0.2"
+# 网络：题库改由后端下发，用 Retrofit + OkHttp
+retrofit = "2.11.0"
+okhttp = "4.12.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -43,6 +46,11 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 # Room：room-runtime 提供协程与 Flow 支持，room-compiler 由 KSP 处理
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+
+# 网络：Retrofit、Gson 转换器与 OkHttp 日志
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
