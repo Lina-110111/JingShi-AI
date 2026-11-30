@@ -1,9 +1,11 @@
 package cn.edu.sicnu.cs.hln.jingshiai.game
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.JingShiDatabase
+import cn.edu.sicnu.cs.hln.jingshiai.data.remote.GameApiClient
 import cn.edu.sicnu.cs.hln.jingshiai.data.repository.JingShiRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,6 +82,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun startRound(mode: GarbageMode) {
         if (!_uiState.value.isLevelUnlocked(mode.ordinal)) return
+
+        // 先用本地题库立刻开局：后端没启动或断网时也能正常玩
         round = GarbageRepository.buildRound(mode)
         _uiState.value = _uiState.value.copy(
             mode = mode,
@@ -91,6 +95,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             feedback = null,
             lastCorrect = null
         )
+
+        // 再向后端要一局：成功且玩家还没开始答题时，用后端下发的题目替换
+        viewModelScope.launch {
+            val remote = GameApiClient.fetchRound(mode.name) ?: return@launch
+            if (remote.size < mode.totalCount) return@launch
+            val state = _uiState.value
+            if (state.mode == mode && state.answered == 0 && state.phase == GamePhase.Playing) {
+                round = remote
+                _uiState.value = state.copy(current = remote.firstOrNull())
+                Log.i(TAG, "题库来自后端：${remote.size} 题")
+            }
+        }
     }
 
     /**
@@ -187,6 +203,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        private const val TAG = "GameViewModel"
+
         /** 答对得分 */
         const val SCORE_CORRECT = 10
 
