@@ -12,6 +12,8 @@ object Routes {
     const val KNOWLEDGE = "knowledge"
     const val RECOGNITION_HISTORY = "recognition_history"
     const val GAME_HISTORY = "game_history"
+    const val LOGIN = "login"
+    const val REGISTER = "register"
 }
 
 // 底部导航的四个入口
