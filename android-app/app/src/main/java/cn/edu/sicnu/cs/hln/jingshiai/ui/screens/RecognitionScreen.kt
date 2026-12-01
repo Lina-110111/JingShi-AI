@@ -1,5 +1,6 @@
 package cn.edu.sicnu.cs.hln.jingshiai.ui.screens
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,17 +33,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -69,8 +67,8 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.util.Locale
-import java.util.UUID
 
 // 识别页专用色值，取自原 activity_recognition.xml 的 drawable 与文本色
 private val TechBlue = Color(0xFF1565C0)
@@ -89,10 +87,8 @@ fun RecognitionScreen(
     val scope = rememberCoroutineScope()
     val saveState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // 已选择的图片与识别结果展示状态
-    var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var showResult by remember { mutableStateOf(false) }
-    var currentResult by remember { mutableStateOf<RecognitionResult?>(null) }
+    // 已选择的图片由 ViewModel 保存，切换底部 Tab 后仍然保留
+    val previewBitmap = saveState.preview
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -100,10 +96,7 @@ fun RecognitionScreen(
 
     fun onImageSelected(bitmap: ImageBitmap?) {
         if (bitmap != null) {
-            previewBitmap = bitmap
-            showResult = false
-            currentResult = null
-            viewModel.prepareResult()
+            viewModel.selectImage(bitmap)
             toast("图片添加成功，可以开始识别")
         } else {
             toast("未获取到照片，请重新拍摄")
@@ -114,6 +107,15 @@ fun RecognitionScreen(
         if (saveState.loginRequestToken != null) {
             viewModel.consumeLoginRequest()
             onRequireLogin()
+        }
+    }
+
+    // 识别失败时用 Toast 提示一次
+    LaunchedEffect(saveState.recognizeError) {
+        val error = saveState.recognizeError
+        if (error != null) {
+            toast(error)
+            viewModel.clearRecognizeError()
         }
     }
 
@@ -174,31 +176,40 @@ fun RecognitionScreen(
         )
 
         Spacer(Modifier.height(18.dp))
-        StartRecognitionButton(enabled = previewBitmap != null) {
-            if (previewBitmap == null) {
+        StartRecognitionButton(
+            enabled = previewBitmap != null && !saveState.isRecognizing,
+            loading = saveState.isRecognizing
+        ) {
+            val bitmap = previewBitmap
+            if (bitmap == null) {
                 toast("请先选择或拍摄一张图片")
             } else {
-                currentResult = RecognitionResult(
-                    token = UUID.randomUUID().toString(),
-                    objectName = "塑料瓶",
-                    category = "可回收物",
-                    confidence = 0.968f
-                )
-                viewModel.prepareResult()
-                showResult = true
-                toast("演示识别完成")
+                scope.launch {
+                    // 压缩成 JPEG 后再上传，控制请求体大小
+                    val bytes = withContext(Dispatchers.IO) { bitmap.toJpegBytes() }
+                    viewModel.recognize(bytes)
+                }
             }
         }
 
-        val result = currentResult
-        if (showResult && result != null) {
+        val outcome = saveState.outcome
+        if (outcome != null) {
             Spacer(Modifier.height(22.dp))
             RecognitionResultCard(
-                result = result,
+                outcome = outcome,
                 isSaving = saveState.isSaving,
-                isSaved = saveState.savedToken == result.token,
+                isSaved = saveState.savedToken == outcome.token,
                 statusMessage = saveState.message,
-                onSave = { viewModel.save(result) }
+                onSave = {
+                    viewModel.save(
+                        RecognitionResult(
+                            token = outcome.token,
+                            objectName = outcome.category,
+                            category = outcome.category,
+                            confidence = outcome.confidence
+                        )
+                    )
+                }
             )
         }
 
@@ -388,41 +399,38 @@ private fun UploadPanel(
     }
 }
 
-// 开始识别按钮：未选择图片时置灰
+// 开始识别按钮：未选择图片时置灰，识别过程中显示加载文案
 @Composable
-private fun StartRecognitionButton(enabled: Boolean, onClick: () -> Unit) {
+private fun StartRecognitionButton(enabled: Boolean, loading: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(15.dp)
-    Button(
-        onClick = onClick,
-        enabled = enabled,
+    // 直接绘制渐变底色，禁用时换成浅色，保证颜色一定可见
+    val gradient = if (enabled) {
+        listOf(GreenPrimary, TechBlue)
+    } else {
+        listOf(Color(0xFFC3D5C6), Color(0xFFC6D2DE))
+    }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(GreenPrimary, TechBlue)))
-            .alpha(if (enabled) 1f else 0.55f),
-        shape = shape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = TextOnPrimary,
-            disabledContainerColor = Color.Transparent,
-            disabledContentColor = TextOnPrimary
-        ),
-        contentPadding = PaddingValues(0.dp),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+            .background(Brush.horizontalGradient(gradient))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "✦  开始智能识别",
+            text = if (loading) "识别中，请稍候…" else "✦  开始智能识别",
+            color = if (enabled) TextOnPrimary else Color(0xFF7E9584),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
-// 识别结果卡片：当前仍为演示数据，明确标注“演示结果”
+// 识别结果卡片：展示后端返回的真实类别、置信度与投放建议
 @Composable
 private fun RecognitionResultCard(
-    result: RecognitionResult,
+    outcome: RecognitionOutcome,
     isSaving: Boolean,
     isSaved: Boolean,
     statusMessage: String?,
@@ -444,7 +452,7 @@ private fun RecognitionResultCard(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "演示结果",
+                text = "AI 识别",
                 color = GreenPrimary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -457,37 +465,19 @@ private fun RecognitionResultCard(
 
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "识别物品",
+            text = "识别类别",
             color = TextHint,
             fontSize = 12.sp
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = result.objectName,
+            text = outcome.category,
             style = MaterialTheme.typography.headlineSmall,
             color = TextPrimary
         )
 
         Spacer(Modifier.height(17.dp))
         HorizontalDivider(color = BorderColor, thickness = 1.dp)
-
-        Spacer(Modifier.height(15.dp))
-        Text(
-            text = "所属垃圾类别",
-            color = TextHint,
-            fontSize = 12.sp
-        )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = result.category,
-            color = GreenPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(PanelGreen)
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-        )
 
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -501,7 +491,7 @@ private fun RecognitionResultCard(
                 text = String.format(
                     Locale.getDefault(),
                     "%.1f%%",
-                    result.confidence * 100f
+                    outcome.confidence * 100f
                 ),
                 color = GreenPrimary,
                 fontSize = 17.sp,
@@ -511,7 +501,7 @@ private fun RecognitionResultCard(
 
         Spacer(Modifier.height(15.dp))
         Text(
-            text = "投放建议：清空瓶内液体，简单冲洗后投入可回收物收集容器。",
+            text = "投放建议：${outcome.suggestion.ifBlank { "暂无投放建议" }}",
             color = SuggestionText,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -559,4 +549,24 @@ private fun RecognitionResultCard(
             )
         }
     }
+}
+
+// 把预览图压缩成 JPEG 字节数组，长边限制在 1024 像素以内，避免上传过大
+private fun ImageBitmap.toJpegBytes(maxSide: Int = 1024, quality: Int = 85): ByteArray {
+    val source = asAndroidBitmap()
+    val longest = maxOf(source.width, source.height)
+    val scaled = if (longest > maxSide) {
+        val ratio = maxSide.toFloat() / longest
+        Bitmap.createScaledBitmap(
+            source,
+            (source.width * ratio).toInt().coerceAtLeast(1),
+            (source.height * ratio).toInt().coerceAtLeast(1),
+            true
+        )
+    } else {
+        source
+    }
+    val output = ByteArrayOutputStream()
+    scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
+    return output.toByteArray()
 }
