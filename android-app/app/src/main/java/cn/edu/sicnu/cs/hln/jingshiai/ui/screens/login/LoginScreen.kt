@@ -52,7 +52,11 @@ fun LoginScreen(
 
     LaunchedEffect(state.loginResult) {
         if (state.loginResult != null) {
-            Toast.makeText(context, "登录成功", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                state.loginMessage ?: "登录成功",
+                Toast.LENGTH_SHORT
+            ).show()
             onLoginHandled()
             onLoginSuccess()
         }

@@ -49,7 +49,8 @@ fun JingShiApp() {
     val navController = rememberNavController()
 
     // 启动时创建会话 ViewModel，用本地 Token 调用 /auth/me 校验登录状态
-    viewModel<SessionViewModel>()
+    val sessionViewModel: SessionViewModel = viewModel()
+    val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -84,18 +85,26 @@ fun JingShiApp() {
                 )
             }
             composable(Routes.RECOGNITION) {
-                RecognitionScreen(onBack = { navController.popBackStack() })
+                RecognitionScreen(
+                    onBack = { navController.popBackStack() },
+                    onRequireLogin = { navController.navigate(Routes.LOGIN) }
+                )
             }
             composable(Routes.GAME) {
-                GameScreen(onExit = { navController.popBackStack() })
+                GameScreen(
+                    onExit = { navController.popBackStack() },
+                    onRequireLogin = { navController.navigate(Routes.LOGIN) }
+                )
             }
             composable(Routes.MINE) {
                 val viewModel: MineViewModel = viewModel()
-                val stats by viewModel.stats.collectAsStateWithLifecycle()
-                val user by viewModel.user.collectAsStateWithLifecycle()
+                val mineState by viewModel.uiState.collectAsStateWithLifecycle()
                 MineScreen(
-                    stats = stats,
-                    user = user,
+                    stats = mineState.stats,
+                    session = sessionState.session,
+                    validationStatus = sessionState.validationStatus,
+                    recognitionRecords = mineState.recognitionRecords,
+                    gameRecords = mineState.gameRecords,
                     onOpenRecognitionHistory = { navController.navigate(Routes.RECOGNITION_HISTORY) },
                     onOpenGameHistory = { navController.navigate(Routes.GAME_HISTORY) },
                     onOpenLogin = { navController.navigate(Routes.LOGIN) }

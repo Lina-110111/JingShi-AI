@@ -4,11 +4,20 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.JingShiDatabase
+import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionManager
 import cn.edu.sicnu.cs.hln.jingshiai.data.repository.JingShiRepository
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.GameResult
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSave
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSaveStore
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSaveType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * 一局游戏所处的阶段。
@@ -46,7 +55,13 @@ data class GameUiState(
     val phase: GamePhase = GamePhase.Idle,
     /** 上一题的对错提示 */
     val feedback: String? = null,
-    val lastCorrect: Boolean? = null
+    val lastCorrect: Boolean? = null,
+    /** 当前这一局唯一的保存标识，用于防止重复入库 */
+    val saveToken: String = "",
+    val isSaving: Boolean = false,
+    val savedToken: String? = null,
+    val loginRequestToken: String? = null,
+    val saveError: String? = null
 ) {
     val totalCount: Int get() = mode.totalCount
     val wrongLimit: Int get() = mode.maxWrong
@@ -64,6 +79,7 @@ data class GameUiState(
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = JingShiRepository(JingShiDatabase.getInstance(application))
+    private val sessionManager = SessionManager.getInstance(application)
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -72,7 +88,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var round: List<GarbageItem> = emptyList()
 
     init {
+        observeSaveCompletion()
         startRound(GarbageMode.EASY)
+    }
+
+    private fun observeSaveCompletion() {
+        viewModelScope.launch {
+            PendingSaveStore.events.collectLatest { event ->
+                if (
+                    event.type == PendingSaveType.Game &&
+                    event.token == _uiState.value.saveToken
+                ) {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            savedToken = event.token,
+                            loginRequestToken = null,
+                            saveError = null
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -80,6 +117,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun startRound(mode: GarbageMode) {
         if (!_uiState.value.isLevelUnlocked(mode.ordinal)) return
+        PendingSaveStore.discard(PendingSaveType.Game)
         round = GarbageRepository.buildRound(mode)
         _uiState.value = _uiState.value.copy(
             mode = mode,
@@ -89,7 +127,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             current = round.firstOrNull(),
             phase = GamePhase.Playing,
             feedback = null,
-            lastCorrect = null
+            lastCorrect = null,
+            saveToken = UUID.randomUUID().toString(),
+            isSaving = false,
+            savedToken = null,
+            loginRequestToken = null,
+            saveError = null
         )
     }
 
@@ -125,7 +168,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 feedback = feedback,
                 lastCorrect = false
             )
-            saveRecord(newScore, newAnswered - newWrong, state.mode.totalCount)
             return
         }
 
@@ -143,7 +185,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 feedback = feedback,
                 lastCorrect = correct
             )
-            saveRecord(newScore, newAnswered - newWrong, state.mode.totalCount)
             return
         }
 
@@ -175,15 +216,86 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         startRound(GarbageMode.EASY)
     }
 
-    /** 成绩入库，供"我的 - 游戏记录"读取 */
-    private fun saveRecord(score: Int, correctCount: Int, totalCount: Int) {
+    /**
+     * 手动保存本局成绩。游客先暂存并请求登录，登录成功后自动补存。
+     */
+    fun saveCurrentResult() {
+        val result = currentGameResult() ?: return
+        val state = _uiState.value
+        if (state.isSaving || state.savedToken == result.token) return
+
         viewModelScope.launch {
-            repository.addGameRecord(
-                score = score,
-                correctCount = correctCount,
-                totalCount = totalCount
-            )
+            _uiState.update {
+                it.copy(
+                    isSaving = true,
+                    loginRequestToken = null,
+                    saveError = null
+                )
+            }
+
+            val userId = sessionManager.currentSession()?.userId
+            if (userId == null) {
+                PendingSaveStore.stage(PendingSave.Game(result))
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        loginRequestToken = result.token
+                    )
+                }
+                return@launch
+            }
+
+            try {
+                PendingSaveStore.discard(result.token)
+                repository.addGameRecord(
+                    userId = userId,
+                    score = result.score,
+                    correctCount = result.correctCount,
+                    totalCount = result.totalCount
+                )
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        savedToken = result.token,
+                        saveError = null
+                    )
+                }
+                PendingSaveStore.notifyCompleted(
+                    token = result.token,
+                    type = PendingSaveType.Game
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        saveError = "保存失败，请稍后重试"
+                    )
+                }
+            }
         }
+    }
+
+    fun consumeLoginRequest() {
+        _uiState.update { it.copy(loginRequestToken = null) }
+    }
+
+    private fun currentGameResult(): GameResult? {
+        val state = _uiState.value
+        if (
+            state.phase != GamePhase.Passed &&
+            state.phase != GamePhase.AllPassed &&
+            state.phase != GamePhase.Failed
+        ) {
+            return null
+        }
+        return GameResult(
+            token = state.saveToken,
+            score = state.score,
+            correctCount = state.correctCount,
+            totalCount = state.totalCount
+        )
     }
 
     companion object {

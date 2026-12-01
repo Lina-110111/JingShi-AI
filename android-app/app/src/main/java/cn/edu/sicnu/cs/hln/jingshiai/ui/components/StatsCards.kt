@@ -22,32 +22,51 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.GreenPrimary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextHint
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
 
-// 环保数据统计：累计识别次数 + 游戏完成次数
+// 环保数据统计：累计识别次数 + 游戏完成次数，可选展示个人最高分
 @Composable
 fun StatsRow(
     recognitionCount: Int,
     gameCount: Int,
+    highestScore: Int? = null,
     modifier: Modifier = Modifier
 ) {
+    val compactTitles = highestScore != null
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         StatCard(
-            title = "累计识别次数",
+            title = if (compactTitles) "识别次数" else "累计识别次数",
             count = recognitionCount,
+            suffix = "次",
             modifier = Modifier.weight(1f)
         )
         StatCard(
-            title = "游戏完成次数",
+            title = if (compactTitles) "游戏次数" else "游戏完成次数",
             count = gameCount,
+            suffix = "次",
             modifier = Modifier.weight(1f)
         )
+        if (highestScore != null) {
+            StatCard(
+                title = "最高成绩",
+                count = highestScore,
+                suffix = "分",
+                statusText = if (highestScore == 0) "暂无记录" else "个人最佳",
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
 @Composable
-private fun StatCard(title: String, count: Int, modifier: Modifier = Modifier) {
+private fun StatCard(
+    title: String,
+    count: Int,
+    suffix: String,
+    statusText: String = if (count == 0) "暂无记录" else "持续累积中",
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -68,7 +87,7 @@ private fun StatCard(title: String, count: Int, modifier: Modifier = Modifier) {
                 color = GreenPrimary
             )
             Text(
-                text = "次",
+                text = suffix,
                 style = MaterialTheme.typography.labelSmall,
                 color = TextHint,
                 modifier = Modifier.padding(start = 3.dp, bottom = 3.dp)
@@ -76,8 +95,7 @@ private fun StatCard(title: String, count: Int, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            // 数据库暂无记录时使用明确的空状态
-            text = if (count == 0) "暂无记录" else "持续累积中",
+            text = statusText,
             style = MaterialTheme.typography.labelSmall,
             color = TextHint
         )

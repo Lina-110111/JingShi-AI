@@ -12,14 +12,24 @@ interface GameRecordDao {
     @Insert
     suspend fun insert(record: GameRecordEntity): Long
 
-    // 按时间倒序观察游戏记录
-    @Query("SELECT * FROM game_record ORDER BY created_at DESC")
-    fun observeAll(): Flow<List<GameRecordEntity>>
+    // 只读取当前用户自己的游戏记录
+    @Query(
+        "SELECT * FROM game_record " +
+            "WHERE user_id = :userId ORDER BY created_at DESC"
+    )
+    fun observeAllForUser(userId: Long): Flow<List<GameRecordEntity>>
 
-    // 观察游戏完成次数
-    @Query("SELECT COUNT(*) FROM game_record")
-    fun observeCount(): Flow<Int>
+    // 只统计当前用户自己的游戏次数
+    @Query("SELECT COUNT(*) FROM game_record WHERE user_id = :userId")
+    fun observeCountForUser(userId: Long): Flow<Int>
 
-    @Query("DELETE FROM game_record")
-    suspend fun clear()
+    // 当前用户的个人最高分；没有记录时返回 0
+    @Query(
+        "SELECT COALESCE(MAX(score), 0) FROM game_record " +
+            "WHERE user_id = :userId"
+    )
+    fun observeHighestScoreForUser(userId: Long): Flow<Int>
+
+    @Query("DELETE FROM game_record WHERE user_id = :userId")
+    suspend fun clearForUser(userId: Long)
 }

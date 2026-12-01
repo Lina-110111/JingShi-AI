@@ -3,11 +3,16 @@ package cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cn.edu.sicnu.cs.hln.jingshiai.data.local.JingShiDatabase
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionManager
 import cn.edu.sicnu.cs.hln.jingshiai.data.remote.RetrofitClient
 import cn.edu.sicnu.cs.hln.jingshiai.data.remote.dto.ApiErrorBody
 import cn.edu.sicnu.cs.hln.jingshiai.data.remote.dto.AuthData
 import cn.edu.sicnu.cs.hln.jingshiai.data.remote.dto.AuthRequest
+import cn.edu.sicnu.cs.hln.jingshiai.data.repository.JingShiRepository
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSave
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSaveStore
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSaveType
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +29,8 @@ data class AuthUiState(
     val errorMessage: String? = null,
     // 登录成功后带回的会话数据，页面消费后清空
     val loginResult: AuthData? = null,
+    // 登录成功后的提示，包含待保存记录是否补存成功
+    val loginMessage: String? = null,
     // 注册成功标记，页面消费后清空
     val registerSucceeded: Boolean = false
 )
@@ -32,6 +39,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val authApi = RetrofitClient.authApi
     private val sessionManager = SessionManager.getInstance(application)
+    private val repository = JingShiRepository(JingShiDatabase.getInstance(application))
     private val gson = Gson()
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -60,7 +68,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         return@launch
                     }
-                    _uiState.update { it.copy(isLoading = false, loginResult = data) }
+                    val loginMessage = savePendingRecord(data.userId)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            loginResult = data,
+                            loginMessage = loginMessage
+                        )
+                    }
                 } else {
                     _uiState.update {
                         it.copy(
@@ -126,7 +141,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun consumeLoginResult() {
-        _uiState.update { it.copy(loginResult = null) }
+        _uiState.update { it.copy(loginResult = null, loginMessage = null) }
     }
 
     fun consumeRegisterResult() {
@@ -143,6 +158,49 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             if (message != null) return message
         }
         return fallback
+    }
+
+    private suspend fun savePendingRecord(userId: Long): String {
+        val pending = PendingSaveStore.take() ?: return "登录成功"
+        return try {
+            when (pending) {
+                is PendingSave.Recognition -> {
+                    repository.addRecognition(
+                        userId = userId,
+                        objectName = pending.result.objectName,
+                        category = pending.result.category,
+                        confidence = pending.result.confidence
+                    )
+                    PendingSaveStore.notifyCompleted(
+                        token = pending.token,
+                        type = PendingSaveType.Recognition,
+                        autoSaved = true
+                    )
+                    "登录成功，识别记录已自动保存"
+                }
+
+                is PendingSave.Game -> {
+                    repository.addGameRecord(
+                        userId = userId,
+                        score = pending.result.score,
+                        correctCount = pending.result.correctCount,
+                        totalCount = pending.result.totalCount
+                    )
+                    PendingSaveStore.notifyCompleted(
+                        token = pending.token,
+                        type = PendingSaveType.Game,
+                        autoSaved = true
+                    )
+                    "登录成功，游戏成绩已自动保存"
+                }
+            }
+        } catch (e: CancellationException) {
+            PendingSaveStore.restoreIfEmpty(pending)
+            throw e
+        } catch (e: Exception) {
+            PendingSaveStore.restoreIfEmpty(pending)
+            "登录成功，但待保存记录写入失败，请返回后重试"
+        }
     }
 
     private companion object {

@@ -12,14 +12,19 @@ interface RecognitionDao {
     @Insert
     suspend fun insert(record: RecognitionEntity): Long
 
-    // 按时间倒序观察识别历史
-    @Query("SELECT * FROM recognition_record ORDER BY created_at DESC")
-    fun observeAll(): Flow<List<RecognitionEntity>>
+    // 只读取当前用户自己的识别历史
+    @Query(
+        "SELECT * FROM recognition_record " +
+            "WHERE user_id = :userId ORDER BY created_at DESC"
+    )
+    fun observeAllForUser(userId: Long): Flow<List<RecognitionEntity>>
 
-    // 观察累计识别次数，供首页与“我的”统计使用
-    @Query("SELECT COUNT(*) FROM recognition_record")
-    fun observeCount(): Flow<Int>
+    // 只统计当前用户自己的识别次数
+    @Query(
+        "SELECT COUNT(*) FROM recognition_record WHERE user_id = :userId"
+    )
+    fun observeCountForUser(userId: Long): Flow<Int>
 
-    @Query("DELETE FROM recognition_record")
-    suspend fun clear()
+    @Query("DELETE FROM recognition_record WHERE user_id = :userId")
+    suspend fun clearForUser(userId: Long)
 }

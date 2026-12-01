@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.RecognitionResult
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.BorderColor
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.CardWhite
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.EnglishLabelStyle
@@ -65,6 +69,8 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
+import java.util.UUID
 
 // 识别页专用色值，取自原 activity_recognition.xml 的 drawable 与文本色
 private val TechBlue = Color(0xFF1565C0)
@@ -75,14 +81,18 @@ private val SuggestionText = Color(0xFF52645A)
 @Composable
 fun RecognitionScreen(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    onRequireLogin: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: RecognitionViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val saveState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // 已选择的图片与识别结果展示状态
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showResult by remember { mutableStateOf(false) }
+    var currentResult by remember { mutableStateOf<RecognitionResult?>(null) }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -92,9 +102,18 @@ fun RecognitionScreen(
         if (bitmap != null) {
             previewBitmap = bitmap
             showResult = false
+            currentResult = null
+            viewModel.prepareResult()
             toast("图片添加成功，可以开始识别")
         } else {
             toast("未获取到照片，请重新拍摄")
+        }
+    }
+
+    LaunchedEffect(saveState.loginRequestToken) {
+        if (saveState.loginRequestToken != null) {
+            viewModel.consumeLoginRequest()
+            onRequireLogin()
         }
     }
 
@@ -159,14 +178,28 @@ fun RecognitionScreen(
             if (previewBitmap == null) {
                 toast("请先选择或拍摄一张图片")
             } else {
+                currentResult = RecognitionResult(
+                    token = UUID.randomUUID().toString(),
+                    objectName = "塑料瓶",
+                    category = "可回收物",
+                    confidence = 0.968f
+                )
+                viewModel.prepareResult()
                 showResult = true
                 toast("演示识别完成")
             }
         }
 
-        if (showResult) {
+        val result = currentResult
+        if (showResult && result != null) {
             Spacer(Modifier.height(22.dp))
-            DemoResultCard()
+            RecognitionResultCard(
+                result = result,
+                isSaving = saveState.isSaving,
+                isSaved = saveState.savedToken == result.token,
+                statusMessage = saveState.message,
+                onSave = { viewModel.save(result) }
+            )
         }
 
         Spacer(Modifier.height(22.dp))
@@ -388,7 +421,13 @@ private fun StartRecognitionButton(enabled: Boolean, onClick: () -> Unit) {
 
 // 识别结果卡片：当前仍为演示数据，明确标注“演示结果”
 @Composable
-private fun DemoResultCard() {
+private fun RecognitionResultCard(
+    result: RecognitionResult,
+    isSaving: Boolean,
+    isSaved: Boolean,
+    statusMessage: String?,
+    onSave: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,7 +463,7 @@ private fun DemoResultCard() {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "塑料瓶",
+            text = result.objectName,
             style = MaterialTheme.typography.headlineSmall,
             color = TextPrimary
         )
@@ -440,7 +479,7 @@ private fun DemoResultCard() {
         )
         Spacer(Modifier.height(7.dp))
         Text(
-            text = "可回收物",
+            text = result.category,
             color = GreenPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -459,7 +498,11 @@ private fun DemoResultCard() {
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "96.8%",
+                text = String.format(
+                    Locale.getDefault(),
+                    "%.1f%%",
+                    result.confidence * 100f
+                ),
                 color = GreenPrimary,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
@@ -477,5 +520,43 @@ private fun DemoResultCard() {
                 .background(SubtleSurface)
                 .padding(13.dp)
         )
+
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = onSave,
+            enabled = !isSaving && !isSaved,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GreenPrimary,
+                contentColor = TextOnPrimary,
+                disabledContainerColor = PanelGreen,
+                disabledContentColor = GreenPrimary
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+        ) {
+            Text(
+                text = when {
+                    isSaved -> "已保存到我的记录"
+                    isSaving -> "保存中…"
+                    else -> "保存识别记录"
+                },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        if (statusMessage != null) {
+            Spacer(Modifier.height(9.dp))
+            Text(
+                text = statusMessage,
+                modifier = Modifier.fillMaxWidth(),
+                color = if (isSaved) GreenPrimary else TextHint,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
