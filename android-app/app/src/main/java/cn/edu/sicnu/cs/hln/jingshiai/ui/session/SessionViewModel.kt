@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionInfo
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionManager
 import cn.edu.sicnu.cs.hln.jingshiai.data.remote.RetrofitClient
+import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSaveStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,15 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         observeSession()
+    }
+
+    // 退出登录：只清除本机会话，不删除 Room 中任何账号的记录
+    fun logout() {
+        viewModelScope.launch {
+            // 丢弃尚未保存到个人记录的暂存结果，避免退出后仍以旧身份入库
+            PendingSaveStore.clear()
+            sessionManager.clearSession()
+        }
     }
 
     // 启动、登录成功和切换账号后，只要 Token 发生变化就重新进行在线校验

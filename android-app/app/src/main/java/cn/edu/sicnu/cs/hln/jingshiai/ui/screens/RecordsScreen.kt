@@ -178,12 +178,15 @@ fun RecognitionRecordCard(record: RecognitionEntity) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = record.objectName,
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary
-        )
-        Spacer(Modifier.height(4.dp))
+        // 真实识别结果只返回类别，此时标题与上方标签重复，不再重复展示
+        if (record.objectName.isNotBlank() && record.objectName != record.category) {
+            Text(
+                text = record.objectName,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Text(
             text = "置信度 ${String.format(Locale.getDefault(), "%.1f", record.confidence * 100)}%",
             style = MaterialTheme.typography.bodyMedium,

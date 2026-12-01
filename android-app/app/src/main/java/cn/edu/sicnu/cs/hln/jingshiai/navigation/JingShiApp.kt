@@ -107,7 +107,8 @@ fun JingShiApp() {
                     gameRecords = mineState.gameRecords,
                     onOpenRecognitionHistory = { navController.navigate(Routes.RECOGNITION_HISTORY) },
                     onOpenGameHistory = { navController.navigate(Routes.GAME_HISTORY) },
-                    onOpenLogin = { navController.navigate(Routes.LOGIN) }
+                    onOpenLogin = { navController.navigate(Routes.LOGIN) },
+                    onLogout = sessionViewModel::logout
                 )
             }
             composable(Routes.LOGIN) {

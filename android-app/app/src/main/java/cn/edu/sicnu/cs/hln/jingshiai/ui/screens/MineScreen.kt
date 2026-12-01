@@ -56,7 +56,7 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.session.SessionValidationStatus
 
 // 当前弹出的对话框
-private enum class MineDialog { Settings, About, Feedback }
+private enum class MineDialog { Settings, About, Feedback, Logout }
 
 private const val RECORD_PREVIEW_LIMIT = 2
 
@@ -70,6 +70,7 @@ fun MineScreen(
     onOpenRecognitionHistory: () -> Unit,
     onOpenGameHistory: () -> Unit,
     onOpenLogin: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -144,6 +145,26 @@ fun MineScreen(
             )
             ListRow(title = "意见反馈", onClick = { dialog = MineDialog.Feedback })
         }
+
+        // 退出登录只在登录态显示
+        if (session != null) {
+            Spacer(Modifier.height(14.dp))
+            RowCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { dialog = MineDialog.Logout }
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "退出登录",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
     }
 
     when (dialog) {
@@ -216,6 +237,30 @@ fun MineScreen(
                         feedbackText = ""
                     }
                 ) { Text("取消") }
+            }
+        )
+
+        MineDialog.Logout -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("退出登录") },
+            text = {
+                Text(
+                    text = "退出后重新登录才能保存和查看个人记录。本机已保存的记录不会被删除。",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dialog = null
+                        onLogout()
+                    }
+                ) {
+                    Text("退出", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialog = null }) { Text("取消") }
             }
         )
 
