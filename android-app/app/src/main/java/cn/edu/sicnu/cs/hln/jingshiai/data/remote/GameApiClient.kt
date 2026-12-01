@@ -3,7 +3,6 @@ package cn.edu.sicnu.cs.hln.jingshiai.data.remote
 import android.util.Log
 import cn.edu.sicnu.cs.hln.jingshiai.game.GarbageItem
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
@@ -28,11 +27,6 @@ object GameApiClient {
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
-            .addInterceptor(
-                HttpLoggingInterceptor().apply {
-                    level = HttpLoggingInterceptor.Level.BASIC
-                }
-            )
             .build()
     }
 

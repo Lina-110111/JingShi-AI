@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +80,7 @@ private val LockedBackground = Color(0xFFEFF1EF)
 fun GameScreen(
     modifier: Modifier = Modifier,
     onExit: () -> Unit = {},
+    onRequireLogin: () -> Unit = {},
     viewModel: GameViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,6 +88,13 @@ fun GameScreen(
 
     // 四个垃圾桶在屏幕上的位置，拖拽松手时用来判定落点
     val binBounds = remember { mutableStateMapOf<Int, Rect>() }
+
+    LaunchedEffect(state.loginRequestToken) {
+        if (state.loginRequestToken != null) {
+            viewModel.consumeLoginRequest()
+            onRequireLogin()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -241,10 +252,17 @@ fun GameScreen(
                     onDismissRequest = {},
                     title = { Text("🎉 通过${state.mode.label}模式") },
                     text = {
-                        Text(
-                            "本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
-                                "已解锁「${next.label}」模式，共 ${next.totalCount} 题。"
-                        )
+                        Column {
+                            Text(
+                                "本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
+                                    "已解锁「${next.label}」模式，共 ${next.totalCount} 题。"
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            GameSavePanel(
+                                state = state,
+                                onSave = viewModel::saveCurrentResult
+                            )
+                        }
                     },
                     confirmButton = {
                         TextButton(onClick = { viewModel.goNextLevel() }) {
@@ -260,10 +278,17 @@ fun GameScreen(
                 onDismissRequest = {},
                 title = { Text("🏆 全部通关") },
                 text = {
-                    Text(
-                        "本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
-                            "简单、中等、困难三档都已经完成！"
-                    )
+                    Column {
+                        Text(
+                            "本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
+                                "简单、中等、困难三档都已经完成！"
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        GameSavePanel(
+                            state = state,
+                            onSave = viewModel::saveCurrentResult
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { viewModel.replay() }) {
@@ -278,10 +303,17 @@ fun GameScreen(
                 onDismissRequest = {},
                 title = { Text("❌ 挑战失败") },
                 text = {
-                    Text(
-                        "${state.mode.label}模式最多答错 ${state.mode.maxWrong} 次，" +
-                            "本局已答错 ${state.wrongCount} 次。"
-                    )
+                    Column {
+                        Text(
+                            "${state.mode.label}模式最多答错 ${state.mode.maxWrong} 次，" +
+                                "本局已答错 ${state.wrongCount} 次。"
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        GameSavePanel(
+                            state = state,
+                            onSave = viewModel::saveCurrentResult
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { viewModel.retry() }) {
@@ -292,6 +324,49 @@ fun GameScreen(
         }
 
         else -> Unit
+    }
+}
+
+@Composable
+private fun GameSavePanel(
+    state: GameUiState,
+    onSave: () -> Unit
+) {
+    val saved = state.savedToken == state.saveToken
+    Button(
+        onClick = onSave,
+        enabled = !state.isSaving && !saved,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = GreenPrimary,
+            contentColor = Color.White,
+            disabledContainerColor = Color(0xFFEAF4EC),
+            disabledContentColor = GreenPrimary
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+    ) {
+        Text(
+            text = when {
+                saved -> "成绩已保存"
+                state.isSaving -> "保存中…"
+                else -> "保存游戏成绩"
+            },
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+
+    if (state.saveError != null) {
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = state.saveError,
+            modifier = Modifier.fillMaxWidth(),
+            color = WrongColor,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

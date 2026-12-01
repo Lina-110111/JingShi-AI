@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import cn.edu.sicnu.cs.hln.jingshiai.R
-import cn.edu.sicnu.cs.hln.jingshiai.data.local.entity.UserEntity
+import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionInfo
+import cn.edu.sicnu.cs.hln.jingshiai.data.local.entity.GameRecordEntity
+import cn.edu.sicnu.cs.hln.jingshiai.data.local.entity.RecognitionEntity
 import cn.edu.sicnu.cs.hln.jingshiai.data.model.Stats
 import cn.edu.sicnu.cs.hln.jingshiai.ui.components.SectionTitle
 import cn.edu.sicnu.cs.hln.jingshiai.ui.components.StatsRow
@@ -48,16 +53,23 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.PageBackground
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextHint
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextPrimary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
+import cn.edu.sicnu.cs.hln.jingshiai.ui.session.SessionValidationStatus
 
 // 当前弹出的对话框
 private enum class MineDialog { Settings, About, Feedback }
 
+private const val RECORD_PREVIEW_LIMIT = 2
+
 @Composable
 fun MineScreen(
     stats: Stats,
-    user: UserEntity?,
+    session: SessionInfo?,
+    validationStatus: SessionValidationStatus,
+    recognitionRecords: List<RecognitionEntity>,
+    gameRecords: List<GameRecordEntity>,
     onOpenRecognitionHistory: () -> Unit,
     onOpenGameHistory: () -> Unit,
+    onOpenLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -72,26 +84,48 @@ fun MineScreen(
             .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = 24.dp)
     ) {
-        ProfileCard(user)
-
-        Spacer(Modifier.height(26.dp))
-        SectionTitle("环保数据")
-        Spacer(Modifier.height(12.dp))
-        StatsRow(
-            recognitionCount = stats.recognitionCount,
-            gameCount = stats.gameCount
+        ProfileCard(
+            session = session,
+            validationStatus = validationStatus,
+            onOpenLogin = onOpenLogin
         )
 
-        Spacer(Modifier.height(26.dp))
-        SectionTitle("我的记录")
-        Spacer(Modifier.height(12.dp))
-        RowCard {
-            ListRow(title = "识别历史", onClick = onOpenRecognitionHistory)
-            HorizontalDivider(
-                color = BorderColor,
-                modifier = Modifier.padding(horizontal = 18.dp)
+        if (session == null) {
+            Spacer(Modifier.height(18.dp))
+            GuestRecordPrompt(onOpenLogin)
+        } else {
+            Spacer(Modifier.height(26.dp))
+            SectionTitle("环保数据")
+            Spacer(Modifier.height(12.dp))
+            StatsRow(
+                recognitionCount = stats.recognitionCount,
+                gameCount = stats.gameCount,
+                highestScore = stats.highestGameScore
             )
-            ListRow(title = "游戏记录", onClick = onOpenGameHistory)
+
+            Spacer(Modifier.height(26.dp))
+            SectionTitle("我的识别记录")
+            Spacer(Modifier.height(12.dp))
+            RecordPreview(
+                records = recognitionRecords.take(RECORD_PREVIEW_LIMIT),
+                emptyText = "暂无识别记录，完成识别后记得保存。",
+                actionText = "查看全部识别记录",
+                onOpenAll = onOpenRecognitionHistory
+            ) { record ->
+                RecognitionRecordCard(record)
+            }
+
+            Spacer(Modifier.height(26.dp))
+            SectionTitle("我的游戏记录")
+            Spacer(Modifier.height(12.dp))
+            RecordPreview(
+                records = gameRecords.take(RECORD_PREVIEW_LIMIT),
+                emptyText = "暂无游戏记录，完成游戏后记得保存。",
+                actionText = "查看全部游戏记录",
+                onOpenAll = onOpenGameHistory
+            ) { record ->
+                GameRecordCard(record)
+            }
         }
 
         Spacer(Modifier.height(26.dp))
@@ -191,7 +225,11 @@ fun MineScreen(
 
 // 用户信息区域
 @Composable
-private fun ProfileCard(user: UserEntity?) {
+private fun ProfileCard(
+    session: SessionInfo?,
+    validationStatus: SessionValidationStatus,
+    onOpenLogin: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,26 +259,120 @@ private fun ProfileCard(user: UserEntity?) {
                 .padding(start = 14.dp)
         ) {
             Text(
-                text = user?.nickname ?: "净识用户",
+                text = session?.nickname ?: "游客",
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = user?.bio ?: "让垃圾分类更简单",
+                text = if (session == null) {
+                    "登录后可保存并查看个人记录"
+                } else {
+                    "用户名：${session.username}"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = TextHint
             )
         }
+        if (session == null) {
+            Text(
+                text = "登录 / 注册",
+                style = MaterialTheme.typography.labelSmall,
+                color = GreenPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(GreenLight)
+                    .clickable(onClick = onOpenLogin)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        } else {
+            Text(
+                text = when (validationStatus) {
+                    SessionValidationStatus.Verified -> "已登录"
+                    SessionValidationStatus.Checking -> "校验中"
+                    SessionValidationStatus.Unverified -> "离线状态"
+                    SessionValidationStatus.Guest -> "已登录"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = GreenPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(GreenLight)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuestRecordPrompt(onOpenLogin: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(CardWhite)
+            .padding(18.dp)
+    ) {
         Text(
-            text = "本地账户",
-            style = MaterialTheme.typography.labelSmall,
-            color = GreenPrimary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(GreenLight)
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+            text = "登录后查看个人记录",
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary
         )
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = "登录后可保存识别结果和游戏成绩，并在这里查看真实统计与个人最佳成绩。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary
+        )
+        Spacer(Modifier.height(15.dp))
+        Button(
+            onClick = onOpenLogin,
+            modifier = Modifier.height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GreenPrimary,
+                contentColor = Color.White
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+        ) {
+            Text("登录 / 注册")
+        }
+    }
+}
+
+@Composable
+private fun <T> RecordPreview(
+    records: List<T>,
+    emptyText: String,
+    actionText: String,
+    onOpenAll: () -> Unit,
+    itemContent: @Composable (T) -> Unit
+) {
+    if (records.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(CardWhite)
+                .padding(18.dp)
+        ) {
+            Text(
+                text = emptyText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextHint
+            )
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            records.forEach { record ->
+                itemContent(record)
+            }
+        }
+    }
+
+    Spacer(Modifier.height(10.dp))
+    RowCard {
+        ListRow(title = actionText, onClick = onOpenAll)
     }
 }
 

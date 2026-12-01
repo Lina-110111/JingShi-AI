@@ -63,10 +63,13 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
 
-    // 网络：题库和成绩走后端接口
+    // 网络请求：登录、注册与用户信息接口
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
-    implementation(libs.okhttp.logging)
+    implementation(libs.okhttp)
+
+    // DataStore：保存登录会话（Token、用户信息），不保存明文密码
+    implementation(libs.androidx.datastore.preferences)
 
     // 仅 Debug 包含 Compose 预览工具
     debugImplementation(libs.androidx.compose.ui.tooling)

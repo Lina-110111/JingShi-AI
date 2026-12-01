@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 访问后端题库接口 -->
+    <!-- 登录、注册等接口需要访问网络 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
