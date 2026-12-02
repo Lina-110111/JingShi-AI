@@ -10,12 +10,16 @@ object Routes {
     const val GAME = "game"
     const val MINE = "mine"
     const val KNOWLEDGE = "knowledge"
+    const val KNOWLEDGE_DETAIL = "knowledge_detail/{knowledgeId}"
     const val RECOGNITION_HISTORY = "recognition_history"
     const val GAME_HISTORY = "game_history"
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val SETTINGS = "settings"
     const val PRIVACY = "privacy"
+
+    // 知识详情页路由，id 为本地知识条目的编号
+    fun knowledgeDetail(id: Int): String = "knowledge_detail/$id"
 }
 
 // 底部导航的四个入口
