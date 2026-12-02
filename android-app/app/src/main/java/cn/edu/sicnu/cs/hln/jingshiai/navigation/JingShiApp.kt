@@ -17,16 +17,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import cn.edu.sicnu.cs.hln.jingshiai.R
 import cn.edu.sicnu.cs.hln.jingshiai.game.GameScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.GameHistoryViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.GameRecordCard
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.HomeScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.KnowledgeScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.KnowledgeDetailScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.MineScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.MineViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.RecognitionHistoryViewModel
@@ -87,8 +90,10 @@ fun JingShiApp() {
                 HomeScreen(
                     stats = stats,
                     onStartRecognition = { navController.navigateToTab(BottomTab.Recognition) },
-                    onOpenGame = { navController.navigateToTab(BottomTab.Game) },
-                    onOpenKnowledge = { navController.navigate(Routes.KNOWLEDGE) }
+                    onOpenKnowledge = { navController.navigate(Routes.KNOWLEDGE) },
+                    onOpenKnowledgeDetail = { id ->
+                        navController.navigate(Routes.knowledgeDetail(id))
+                    }
                 )
             }
             composable(Routes.RECOGNITION) {
@@ -147,7 +152,20 @@ fun JingShiApp() {
                 )
             }
             composable(Routes.KNOWLEDGE) {
-                KnowledgeScreen(onBack = { navController.popBackStack() })
+                KnowledgeScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDetail = { id -> navController.navigate(Routes.knowledgeDetail(id)) }
+                )
+            }
+            composable(
+                route = Routes.KNOWLEDGE_DETAIL,
+                arguments = listOf(navArgument("knowledgeId") { type = NavType.IntType })
+            ) { entry ->
+                val knowledgeId = entry.arguments?.getInt("knowledgeId") ?: 0
+                KnowledgeDetailScreen(
+                    knowledgeId = knowledgeId,
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(

@@ -1,8 +1,14 @@
 package cn.edu.sicnu.cs.hln.jingshiai.ui.screens
 
-import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,17 +31,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.edu.sicnu.cs.hln.jingshiai.R
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.KnowledgeData
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.KnowledgeItem
@@ -49,21 +66,19 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextHint
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextOnPrimary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextPrimary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
-import java.util.Calendar
+import kotlinx.coroutines.delay
+
+// 首页轮播间隔
+private const val CAROUSEL_INTERVAL_MS = 5_000L
 
 @Composable
 fun HomeScreen(
     stats: Stats,
     onStartRecognition: () -> Unit,
-    onOpenGame: () -> Unit,
     onOpenKnowledge: () -> Unit,
+    onOpenKnowledgeDetail: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 同一天展示同一条知识，内容来自本地预置数据
-    val todayKnowledge = remember {
-        KnowledgeData.todayItem(Calendar.getInstance().get(Calendar.DAY_OF_YEAR))
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -77,59 +92,43 @@ fun HomeScreen(
         Spacer(Modifier.height(20.dp))
         AiRecognitionCard(onStartRecognition)
 
-        Spacer(Modifier.height(26.dp))
-        SectionTitle("快捷功能")
-        Spacer(Modifier.height(12.dp))
-        QuickActions(
-            onStartRecognition = onStartRecognition,
-            onOpenGame = onOpenGame,
-            onOpenKnowledge = onOpenKnowledge
-        )
-
-        Spacer(Modifier.height(26.dp))
-        SectionTitle(
-            title = "今日分类知识",
-            actionText = "查看更多",
-            onAction = onOpenKnowledge
-        )
-        Spacer(Modifier.height(12.dp))
-        TodayKnowledgeCard(
-            item = todayKnowledge,
-            onClick = onOpenKnowledge
-        )
-
-        Spacer(Modifier.height(26.dp))
+        // 环保数据紧跟在 AI 识别卡片下方
+        Spacer(Modifier.height(22.dp))
         SectionTitle("环保数据")
         Spacer(Modifier.height(12.dp))
         StatsRow(
             recognitionCount = stats.recognitionCount,
             gameCount = stats.gameCount
         )
+
+        Spacer(Modifier.height(26.dp))
+        SectionTitle(
+            title = "今日分类知识",
+            actionText = "查看全部",
+            onAction = onOpenKnowledge
+        )
+        Spacer(Modifier.height(12.dp))
+        KnowledgeCarousel(
+            items = KnowledgeData.featuredItems,
+            onOpenDetail = onOpenKnowledgeDetail
+        )
     }
 }
 
-// 顶部品牌区域
+// 顶部品牌区域：与识别页使用同一个三箭头回收图标
 @Composable
 private fun BrandHeader() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(GreenPrimary),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_recycle),
-                contentDescription = "净识AI 循环环保标识",
-                tint = TextOnPrimary,
-                modifier = Modifier.size(26.dp)
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_recycle),
+            contentDescription = "净识AI 循环环保标识",
+            tint = GreenPrimary,
+            modifier = Modifier.size(28.dp)
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 12.dp)
+                .padding(start = 10.dp)
         ) {
             Text(
                 text = "净识AI",
@@ -206,95 +205,121 @@ private fun AiRecognitionCard(onStartRecognition: () -> Unit) {
     }
 }
 
-// 三个快捷功能入口
+// 今日分类知识轮播：5 秒自动切换，点击可进详情
 @Composable
-private fun QuickActions(
-    onStartRecognition: () -> Unit,
-    onOpenGame: () -> Unit,
-    onOpenKnowledge: () -> Unit
+private fun KnowledgeCarousel(
+    items: List<KnowledgeItem>,
+    onOpenDetail: (Int) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuickAction(
-            iconRes = R.drawable.ic_camera,
-            label = "拍照识别",
-            onClick = onStartRecognition,
-            modifier = Modifier.weight(1f)
-        )
-        QuickAction(
-            iconRes = R.drawable.ic_nav_game,
-            label = "垃圾分类游戏",
-            onClick = onOpenGame,
-            modifier = Modifier.weight(1f)
-        )
-        QuickAction(
-            iconRes = R.drawable.ic_knowledge,
-            label = "分类知识",
-            onClick = onOpenKnowledge,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
+    if (items.isEmpty()) return
 
-@Composable
-private fun QuickAction(
-    @DrawableRes iconRes: Int,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .height(108.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(CardWhite)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(GreenLight),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = GreenPrimary,
-                modifier = Modifier.size(22.dp)
-            )
+    var currentIndex by remember { mutableIntStateOf(0) }
+    // 手指按住卡片时暂停轮播，松手后恢复
+    var isPressed by remember { mutableStateOf(false) }
+    var isResumed by remember { mutableStateOf(true) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) isResumed = true
+            if (event == Lifecycle.Event.ON_PAUSE) isResumed = false
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-}
 
-// 今日分类知识卡片
-@Composable
-private fun TodayKnowledgeCard(item: KnowledgeItem, onClick: () -> Unit) {
+    // 页面不在前台或用户交互时停止计时，每次切换后重新计时 5 秒
+    LaunchedEffect(isResumed, isPressed, currentIndex, items.size) {
+        if (!isResumed || isPressed || items.size <= 1) return@LaunchedEffect
+        delay(CAROUSEL_INTERVAL_MS)
+        currentIndex = (currentIndex + 1) % items.size
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(CardWhite)
-            .clickable(onClick = onClick)
             .padding(18.dp)
+    ) {
+        AnimatedContent(
+            targetState = currentIndex,
+            transitionSpec = {
+                (slideInHorizontally { it / 8 } + fadeIn()) togetherWith
+                    (slideOutHorizontally { -it / 8 } + fadeOut())
+            },
+            label = "knowledge_carousel"
+        ) { index ->
+            val item = items[index]
+            KnowledgeSlide(
+                item = item,
+                onPress = { pressed -> isPressed = pressed },
+                onClick = { onOpenDetail(item.id) }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(items.size) { index ->
+                    Box(
+                        modifier = Modifier
+                            .height(7.dp)
+                            .width(if (index == currentIndex) 18.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index == currentIndex) GreenPrimary else Color(0xFFD8E3DA)
+                            )
+                    )
+                }
+            }
+            Text(
+                text = "下一条",
+                style = MaterialTheme.typography.labelSmall,
+                color = GreenPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { currentIndex = (currentIndex + 1) % items.size }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+// 轮播中的单条知识内容
+@Composable
+private fun KnowledgeSlide(
+    item: KnowledgeItem,
+    onPress: (Boolean) -> Unit,
+    onClick: () -> Unit
+) {
+    val style = categoryStyle(item.category)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 150.dp)
+            .pointerInput(item.id) {
+                detectTapGestures(
+                    onPress = {
+                        onPress(true)
+                        tryAwaitRelease()
+                        onPress(false)
+                    },
+                    onTap = { onClick() }
+                )
+            }
     ) {
         Text(
             text = item.category,
             style = MaterialTheme.typography.labelSmall,
-            color = GreenPrimary,
+            color = style.accent,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(GreenLight)
+                .background(style.container)
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         )
         Spacer(Modifier.height(10.dp))

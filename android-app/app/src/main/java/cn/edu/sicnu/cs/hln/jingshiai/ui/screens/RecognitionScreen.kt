@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cn.edu.sicnu.cs.hln.jingshiai.R
 import cn.edu.sicnu.cs.hln.jingshiai.data.save.RecognitionResult
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.BorderColor
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.CardWhite
@@ -281,10 +284,12 @@ private fun RecognitionHeader(onBack: () -> Unit) {
             modifier = Modifier.size(42.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "♻",
-                color = GreenPrimary,
-                fontSize = 27.sp
+            // 与首页左上角保持一致的绿色三箭头回收标识
+            Icon(
+                painter = painterResource(R.drawable.ic_recycle),
+                contentDescription = "净识AI 循环环保标识",
+                tint = GreenPrimary,
+                modifier = Modifier.size(28.dp)
             )
         }
     }
