@@ -96,6 +96,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         observeSaveCompletion()
+    }
+
+    /**
+     * 点击"开始游戏"进入第一关。
+     *
+     * 进入游戏页时不再自动发牌，等玩家自己点开始，结算返回后也停在这个待开始状态。
+     */
+    fun startGame() {
         startRound(GarbageMode.EASY)
     }
 

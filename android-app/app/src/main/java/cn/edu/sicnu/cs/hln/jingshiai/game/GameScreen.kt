@@ -189,13 +189,19 @@ fun GameScreen(
                         }
                     }
                 )
+            } else if (state.phase == GamePhase.Idle) {
+                StartGamePanel(onStart = viewModel::startGame)
             }
         }
 
         // 对错提示
         val feedback = state.feedback
         Text(
-            text = feedback ?: "长按上方卡片，拖进下方对应的垃圾桶",
+            text = feedback ?: if (state.phase == GamePhase.Idle) {
+                "点「开始游戏」进入第一关"
+            } else {
+                "长按上方卡片，拖进下方对应的垃圾桶"
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 6.dp),
@@ -354,6 +360,34 @@ fun GameScreen(
         }
 
         else -> Unit
+    }
+}
+
+/**
+ * 待开始状态的入口：只有一个"开始游戏"按钮，点了才发第一题。
+ */
+@Composable
+private fun StartGamePanel(
+    onStart: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Button(
+            onClick = onStart,
+            modifier = Modifier
+                .fillMaxWidth(0.55f)
+                .height(48.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GreenPrimary,
+                contentColor = Color.White
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+        ) {
+            Text("开始游戏", fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
