@@ -37,6 +37,9 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.StatsViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.AuthViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.LoginScreen
 import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.login.RegisterScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.settings.PrivacyScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.settings.SettingsScreen
+import cn.edu.sicnu.cs.hln.jingshiai.ui.screens.settings.SettingsViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.session.SessionViewModel
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.CardWhite
 import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.GreenLight
@@ -51,6 +54,10 @@ fun JingShiApp() {
     // 启动时创建会话 ViewModel，用本地 Token 调用 /auth/me 校验登录状态
     val sessionViewModel: SessionViewModel = viewModel()
     val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
+
+    // 设置项在应用级别共享，识别页和设置页读取同一份状态
+    val settingsViewModel: SettingsViewModel = viewModel()
+    val appSettings by settingsViewModel.settings.collectAsStateWithLifecycle()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -86,6 +93,8 @@ fun JingShiApp() {
             }
             composable(Routes.RECOGNITION) {
                 RecognitionScreen(
+                    showConfidence = appSettings.showConfidence,
+                    vibrateOnSuccess = appSettings.vibrateOnSuccess,
                     onBack = { navController.popBackStack() },
                     onRequireLogin = { navController.navigate(Routes.LOGIN) }
                 )
@@ -108,7 +117,8 @@ fun JingShiApp() {
                     onOpenRecognitionHistory = { navController.navigate(Routes.RECOGNITION_HISTORY) },
                     onOpenGameHistory = { navController.navigate(Routes.GAME_HISTORY) },
                     onOpenLogin = { navController.navigate(Routes.LOGIN) },
-                    onLogout = sessionViewModel::logout
+                    onLogout = sessionViewModel::logout,
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
             composable(Routes.LOGIN) {
@@ -138,6 +148,18 @@ fun JingShiApp() {
             }
             composable(Routes.KNOWLEDGE) {
                 KnowledgeScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    settings = appSettings,
+                    onToggleShowConfidence = settingsViewModel::setShowConfidence,
+                    onToggleVibrateOnSuccess = settingsViewModel::setVibrateOnSuccess,
+                    onOpenPrivacy = { navController.navigate(Routes.PRIVACY) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Routes.PRIVACY) {
+                PrivacyScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.RECOGNITION_HISTORY) {
                 val viewModel: RecognitionHistoryViewModel = viewModel()

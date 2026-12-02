@@ -56,7 +56,7 @@ import cn.edu.sicnu.cs.hln.jingshiai.ui.theme.TextSecondary
 import cn.edu.sicnu.cs.hln.jingshiai.ui.session.SessionValidationStatus
 
 // 当前弹出的对话框
-private enum class MineDialog { Settings, About, Feedback, Logout }
+private enum class MineDialog { About, Feedback, Logout }
 
 private const val RECORD_PREVIEW_LIMIT = 2
 
@@ -71,6 +71,7 @@ fun MineScreen(
     onOpenGameHistory: () -> Unit,
     onOpenLogin: () -> Unit,
     onLogout: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -133,7 +134,7 @@ fun MineScreen(
         SectionTitle("其他功能")
         Spacer(Modifier.height(12.dp))
         RowCard {
-            ListRow(title = "设置", onClick = { dialog = MineDialog.Settings })
+            ListRow(title = "设置", onClick = onOpenSettings)
             HorizontalDivider(
                 color = BorderColor,
                 modifier = Modifier.padding(horizontal = 18.dp)
@@ -168,20 +169,6 @@ fun MineScreen(
     }
 
     when (dialog) {
-        MineDialog.Settings -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text("设置") },
-            text = {
-                Text(
-                    text = "当前为第一阶段版本，深色模式、通知等更多设置项将在后续版本开放。",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { dialog = null }) { Text("确定") }
-            }
-        )
-
         MineDialog.About -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("关于净识AI") },
