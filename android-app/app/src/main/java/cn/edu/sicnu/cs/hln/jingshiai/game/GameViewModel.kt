@@ -1,10 +1,12 @@
 package cn.edu.sicnu.cs.hln.jingshiai.game
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.JingShiDatabase
 import cn.edu.sicnu.cs.hln.jingshiai.data.local.SessionManager
+import cn.edu.sicnu.cs.hln.jingshiai.data.remote.GameApiClient
 import cn.edu.sicnu.cs.hln.jingshiai.data.repository.JingShiRepository
 import cn.edu.sicnu.cs.hln.jingshiai.data.save.GameResult
 import cn.edu.sicnu.cs.hln.jingshiai.data.save.PendingSave
@@ -35,6 +37,9 @@ enum class GamePhase {
     /** 最后一关（困难）通过，全部通关 */
     AllPassed,
 
+    /** 三档全部完成，展示三轮得分结算 */
+    Summary,
+
     /** 本关错误次数超过上限，整局失败 */
     Failed
 }
@@ -61,7 +66,9 @@ data class GameUiState(
     val isSaving: Boolean = false,
     val savedToken: String? = null,
     val loginRequestToken: String? = null,
-    val saveError: String? = null
+    val saveError: String? = null,
+    /** 本轮三档各自通关时的得分，用于全部通关后的结算展示 */
+    val roundScores: Map<GarbageMode, Int> = emptyMap()
 ) {
     val totalCount: Int get() = mode.totalCount
     val wrongLimit: Int get() = mode.maxWrong
@@ -89,6 +96,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         observeSaveCompletion()
+    }
+
+    /**
+     * 点击"开始游戏"进入第一关。
+     *
+     * 进入游戏页时不再自动发牌，等玩家自己点开始，结算返回后也停在这个待开始状态。
+     */
+    fun startGame() {
         startRound(GarbageMode.EASY)
     }
 
@@ -118,7 +133,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun startRound(mode: GarbageMode) {
         if (!_uiState.value.isLevelUnlocked(mode.ordinal)) return
         PendingSaveStore.discard(PendingSaveType.Game)
-        round = GarbageRepository.buildRound(mode)
+
+        val context = getApplication<Application>()
+        val used = GameRoundUsage.usedNames(context)
+        val result = GarbageRepository.buildRound(mode, used, GameApiClient.pool)
+
+        if (result.reset) {
+            Log.i(TAG, "本轮 120 题已抽完，自动开启新一轮")
+        } else {
+            Log.i(TAG, "本局 ${result.items.size} 题，本轮已抽 ${result.usedNames.size}/120")
+        }
+        Log.i(TAG, "本局题目：${result.items.joinToString("、") { it.name }}")
+        GameRoundUsage.save(context, result.usedNames)
+        round = result.items
+
         _uiState.value = _uiState.value.copy(
             mode = mode,
             score = 0,
@@ -134,6 +162,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             loginRequestToken = null,
             saveError = null
         )
+
+        // 后台刷新一次后端全量题库，供下一次开局抽题时使用，失败则继续用本地题库
+        viewModelScope.launch { GameApiClient.refreshPool() }
     }
 
     /**
@@ -183,7 +214,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 phase = if (allPassed) GamePhase.AllPassed else GamePhase.Passed,
                 unlockedLevel = maxOf(state.unlockedLevel, unlocked),
                 feedback = feedback,
-                lastCorrect = correct
+                lastCorrect = correct,
+                roundScores = state.roundScores + (state.mode to newScore)
             )
             return
         }
@@ -211,9 +243,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         startRound(next)
     }
 
-    /** 全部通关后回到简单模式再玩一局 */
+    /** 全部通关后选择"再来一局"：重玩当前（困难）模式 */
     fun replay() {
-        startRound(GarbageMode.EASY)
+        startRound(_uiState.value.mode)
+    }
+
+    /**
+     * 全部通关后选择"结束并结算"：展示本轮三档得分。
+     */
+    fun finishGame() {
+        val state = _uiState.value
+        if (state.phase != GamePhase.AllPassed) return
+        _uiState.value = state.copy(phase = GamePhase.Summary, current = null)
+    }
+
+    /**
+     * 结算确认后回到游戏起始界面：简单模式、后两档重新上锁。
+     */
+    fun backToStart() {
+        PendingSaveStore.discard(PendingSaveType.Game)
+        round = emptyList()
+        _uiState.value = GameUiState(
+            mode = GarbageMode.EASY,
+            unlockedLevel = 0,
+            phase = GamePhase.Idle,
+            saveToken = UUID.randomUUID().toString()
+        )
     }
 
     /**
@@ -299,6 +354,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        private const val TAG = "GameViewModel"
+
         /** 答对得分 */
         const val SCORE_CORRECT = 10
 
