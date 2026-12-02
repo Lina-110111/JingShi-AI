@@ -280,8 +280,8 @@ fun GameScreen(
                 text = {
                     Column {
                         Text(
-                            "本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
-                                "简单、中等、困难三档都已经完成！"
+                            "困难模式结束，本局得分 ${state.score} 分，答错 ${state.wrongCount} 次。\n" +
+                                "简单、中等、困难三档都已经完成。"
                         )
                         Spacer(Modifier.height(14.dp))
                         GameSavePanel(
@@ -290,9 +290,39 @@ fun GameScreen(
                         )
                     }
                 },
-                confirmButton = {
+                dismissButton = {
                     TextButton(onClick = { viewModel.replay() }) {
-                        Text("再玩一局")
+                        Text("再来一局")
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.finishGame() }) {
+                        Text("结束并结算")
+                    }
+                }
+            )
+        }
+
+        GamePhase.Summary -> {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("🏁 本轮结算") },
+                text = {
+                    Column {
+                        GarbageMode.entries.forEach { mode ->
+                            Text("${mode.label}模式：${state.roundScores[mode] ?: 0} 分")
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "三档全部完成，本轮累计 ${state.roundScores.values.sum()} 分。",
+                            color = GreenPrimary
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.backToStart() }) {
+                        Text("返回开始")
                     }
                 }
             )

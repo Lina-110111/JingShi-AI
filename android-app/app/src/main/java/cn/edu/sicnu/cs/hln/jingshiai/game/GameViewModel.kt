@@ -37,6 +37,9 @@ enum class GamePhase {
     /** 最后一关（困难）通过，全部通关 */
     AllPassed,
 
+    /** 三档全部完成，展示三轮得分结算 */
+    Summary,
+
     /** 本关错误次数超过上限，整局失败 */
     Failed
 }
@@ -63,7 +66,9 @@ data class GameUiState(
     val isSaving: Boolean = false,
     val savedToken: String? = null,
     val loginRequestToken: String? = null,
-    val saveError: String? = null
+    val saveError: String? = null,
+    /** 本轮三档各自通关时的得分，用于全部通关后的结算展示 */
+    val roundScores: Map<GarbageMode, Int> = emptyMap()
 ) {
     val totalCount: Int get() = mode.totalCount
     val wrongLimit: Int get() = mode.maxWrong
@@ -201,7 +206,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 phase = if (allPassed) GamePhase.AllPassed else GamePhase.Passed,
                 unlockedLevel = maxOf(state.unlockedLevel, unlocked),
                 feedback = feedback,
-                lastCorrect = correct
+                lastCorrect = correct,
+                roundScores = state.roundScores + (state.mode to newScore)
             )
             return
         }
@@ -229,9 +235,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         startRound(next)
     }
 
-    /** 全部通关后回到简单模式再玩一局 */
+    /** 全部通关后选择"再来一局"：重玩当前（困难）模式 */
     fun replay() {
-        startRound(GarbageMode.EASY)
+        startRound(_uiState.value.mode)
+    }
+
+    /**
+     * 全部通关后选择"结束并结算"：展示本轮三档得分。
+     */
+    fun finishGame() {
+        val state = _uiState.value
+        if (state.phase != GamePhase.AllPassed) return
+        _uiState.value = state.copy(phase = GamePhase.Summary, current = null)
+    }
+
+    /**
+     * 结算确认后回到游戏起始界面：简单模式、后两档重新上锁。
+     */
+    fun backToStart() {
+        PendingSaveStore.discard(PendingSaveType.Game)
+        round = emptyList()
+        _uiState.value = GameUiState(
+            mode = GarbageMode.EASY,
+            unlockedLevel = 0,
+            phase = GamePhase.Idle,
+            saveToken = UUID.randomUUID().toString()
+        )
     }
 
     /**
