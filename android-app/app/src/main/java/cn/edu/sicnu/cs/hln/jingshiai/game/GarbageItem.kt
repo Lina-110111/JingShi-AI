@@ -28,9 +28,11 @@ object GarbageType {
 /**
  * 三档难度模式，按"简单 → 中等 → 困难"的顺序闯关解锁。
  *
- * @param perType   每类抽几题（四类各取这么多，总数 = perType × 4）
- * @param maxLevel  可抽到的最高难度等级：1 简单、2 中等、3 困难
- * @param maxWrong  本关允许答错的次数，超过即整局失败
+ * @param perType       每类抽几题（四类各取这么多，总数 = perType × 4）
+ * @param maxLevel      可抽到的最高难度等级：1 简单、2 中等、3 困难
+ * @param maxWrong      本关允许答错的次数，超过即整局失败
+ * @param levelPriority 抽题时优先取哪些等级：简单先出一级词，中等先出二级词，困难先出三级词；
+ *                      该等级题不够时按列表顺序往后补，保证每局都能抽满
  *
  * 枚举声明顺序就是闯关顺序，[ordinal] 直接当作关卡序号用。
  */
@@ -39,11 +41,12 @@ enum class GarbageMode(
     val desc: String,
     val perType: Int,
     val maxLevel: Int,
-    val maxWrong: Int
+    val maxWrong: Int,
+    val levelPriority: List<Int>
 ) {
-    EASY("简单", "8 题", perType = 2, maxLevel = 1, maxWrong = 2),
-    NORMAL("中等", "12 题", perType = 3, maxLevel = 2, maxWrong = 2),
-    HARD("困难", "16 题", perType = 4, maxLevel = 3, maxWrong = 3);
+    EASY("简单", "8 题", perType = 2, maxLevel = 1, maxWrong = 2, levelPriority = listOf(1, 2, 3)),
+    NORMAL("中等", "12 题", perType = 3, maxLevel = 2, maxWrong = 2, levelPriority = listOf(2, 1, 3)),
+    HARD("困难", "16 题", perType = 4, maxLevel = 3, maxWrong = 3, levelPriority = listOf(3, 2, 1));
 
     /** 一局总题数 */
     val totalCount: Int get() = perType * 4
@@ -210,30 +213,57 @@ object GarbageRepository {
     )
 
     /**
-     * 按难度模式抽一局题目。
+     * 按模式抽一局题目，并维护"本轮已抽过"的全局记录。
      *
-     * 规则：四类各抽 [GarbageMode.perType] 条，只从 level <= [GarbageMode.maxLevel] 的题目里随机取，
-     * 抽完把四类混在一起再整体打乱，避免出现"前几题全是同一类"。
+     * 规则：简单、中等、困难共用同一份 120 题题库。抽题时按 [GarbageMode.levelPriority]
+     * 优先取本档对应的等级（简单先出一级词、中等先出二级词、困难先出三级词），
+     * 该等级不够时按顺序往后补，保证每局抽满 8 / 12 / 16 题；
+     * 同一轮内抽过的题不论在哪一档抽到，其余两档都不会再出，
+     * 剩余题数不够一局时自动开启新一轮。
+     *
+     * @param usedNames 本轮已经抽过的题目名
+     * @param pool      抽题用的题库，默认本地 120 条，可传入后端下发的全量题库
      */
-    fun buildRound(mode: GarbageMode): List<GarbageItem> {
-        val selected = mutableListOf<GarbageItem>()
+    fun buildRound(
+        mode: GarbageMode,
+        usedNames: Set<String> = emptySet(),
+        pool: List<GarbageItem> = ALL_GARBAGE
+    ): RoundResult {
+        val base = pool.ifEmpty { ALL_GARBAGE }
+        var remaining = base.filter { it.name !in usedNames }
+        val reset = remaining.size < mode.totalCount
+        if (reset) remaining = base
 
-        GarbageType.all().forEach { type ->
-            val sameType = ALL_GARBAGE.filter { it.type == type }
-            val candidates = sameType
-                .filter { it.level <= mode.maxLevel }
-                .ifEmpty { sameType }
-                .shuffled()
+        val fallbackRank = mode.levelPriority.size
+        val picked = remaining
+            .shuffled()
+            .sortedBy { item ->
+                mode.levelPriority.indexOf(item.level).let { if (it >= 0) it else fallbackRank }
+            }
+            .take(mode.totalCount)
+            .shuffled()
 
-            selected += candidates.take(mode.perType)
+        val newUsed = if (reset) {
+            picked.map { it.name }.toSet()
+        } else {
+            usedNames + picked.map { it.name }
         }
-
-        return selected.shuffled()
+        return RoundResult(picked, newUsed, reset)
     }
+
+    /** 全部题库，供网络层做全量池缓存与兜底 */
+    val allItems: List<GarbageItem> get() = ALL_GARBAGE
 
     /** 题库总条数，便于后续做"题库扩充"提示或调试 */
     val totalQuestionCount: Int get() = ALL_GARBAGE.size
 }
+
+/** 一局抽题结果：本局题目、更新后的本轮已抽集合、是否已开启新一轮 */
+data class RoundResult(
+    val items: List<GarbageItem>,
+    val usedNames: Set<String>,
+    val reset: Boolean
+)
 
 /** 四类的数值列表，抽题时按类分组用 */
 private fun GarbageType.all(): List<Int> = listOf(

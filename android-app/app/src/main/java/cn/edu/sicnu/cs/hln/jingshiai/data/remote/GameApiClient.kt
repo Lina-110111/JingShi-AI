@@ -2,6 +2,7 @@ package cn.edu.sicnu.cs.hln.jingshiai.data.remote
 
 import android.util.Log
 import cn.edu.sicnu.cs.hln.jingshiai.game.GarbageItem
+import cn.edu.sicnu.cs.hln.jingshiai.game.GarbageRepository
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -51,4 +52,30 @@ object GameApiClient {
     }.onFailure {
         Log.w(TAG, "拉取题库失败，回退本地题库：${it.message}")
     }.getOrNull()
+
+    /** 后端下发的全量题库缓存；为空时回退到本地 120 条 */
+    @Volatile
+    private var cachedPool: List<GarbageItem>? = null
+
+    /** 当前可用的抽题池：优先使用后端全量题库，失败回退本地 */
+    val pool: List<GarbageItem> get() = cachedPool ?: GarbageRepository.allItems
+
+    /**
+     * 拉取并缓存一份全量题库，供本地按"本轮已抽过"去重时抽题。
+     *
+     * 不直接决定本局题目，只更新抽题池，因此失败也不影响游戏开始。
+     */
+    suspend fun refreshPool(): List<GarbageItem>? = runCatching {
+        api.list().data.items.map { it.toGarbageItem() }
+    }.onSuccess {
+        if (it.size >= GarbageRepository.totalQuestionCount) {
+            cachedPool = it
+            Log.i(TAG, "题库来自后端：全量 ${it.size} 条")
+        } else {
+            Log.w(TAG, "后端题库只有 ${it.size} 条，少于本地 120 条，继续用本地题库")
+        }
+    }.onFailure {
+        Log.w(TAG, "全量题库拉取失败，使用本地题库：${it.message}")
+    }.getOrNull()
 }
+

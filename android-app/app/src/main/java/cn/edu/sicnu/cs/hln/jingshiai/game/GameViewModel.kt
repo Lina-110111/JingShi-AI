@@ -120,7 +120,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun startRound(mode: GarbageMode) {
         if (!_uiState.value.isLevelUnlocked(mode.ordinal)) return
         PendingSaveStore.discard(PendingSaveType.Game)
-        round = GarbageRepository.buildRound(mode)
+
+        val context = getApplication<Application>()
+        val used = GameRoundUsage.usedNames(context)
+        val result = GarbageRepository.buildRound(mode, used, GameApiClient.pool)
+
+        if (result.reset) {
+            Log.i(TAG, "本轮 120 题已抽完，自动开启新一轮")
+        } else {
+            Log.i(TAG, "本局 ${result.items.size} 题，本轮已抽 ${result.usedNames.size}/120")
+        }
+        Log.i(TAG, "本局题目：${result.items.joinToString("、") { it.name }}")
+        GameRoundUsage.save(context, result.usedNames)
+        round = result.items
+
         _uiState.value = _uiState.value.copy(
             mode = mode,
             score = 0,
@@ -137,17 +150,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             saveError = null
         )
 
-        // 再向后端要一局：成功且玩家还没开始答题时，用后端下发的题目替换
-        viewModelScope.launch {
-            val remote = GameApiClient.fetchRound(mode.name) ?: return@launch
-            if (remote.size < mode.totalCount) return@launch
-            val state = _uiState.value
-            if (state.mode == mode && state.answered == 0 && state.phase == GamePhase.Playing) {
-                round = remote
-                _uiState.value = state.copy(current = remote.firstOrNull())
-                Log.i(TAG, "题库来自后端：${remote.size} 题")
-            }
-        }
+        // 后台刷新一次后端全量题库，供下一次开局抽题时使用，失败则继续用本地题库
+        viewModelScope.launch { GameApiClient.refreshPool() }
     }
 
     /**
