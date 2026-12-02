@@ -1,7 +1,12 @@
 package cn.edu.sicnu.cs.hln.jingshiai.ui.screens
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,6 +85,8 @@ private val SuggestionText = Color(0xFF52645A)
 fun RecognitionScreen(
     onBack: () -> Unit,
     onRequireLogin: () -> Unit,
+    showConfidence: Boolean = true,
+    vibrateOnSuccess: Boolean = true,
     modifier: Modifier = Modifier,
     viewModel: RecognitionViewModel = viewModel()
 ) {
@@ -116,6 +123,13 @@ fun RecognitionScreen(
         if (error != null) {
             toast(error)
             viewModel.clearRecognizeError()
+        }
+    }
+
+    // 识别成功（有结果）时按设置决定是否震动，失败不会走到这里
+    LaunchedEffect(saveState.outcome?.token) {
+        if (saveState.outcome != null && vibrateOnSuccess) {
+            vibrateOnce(context)
         }
     }
 
@@ -200,6 +214,7 @@ fun RecognitionScreen(
                 isSaving = saveState.isSaving,
                 isSaved = saveState.savedToken == outcome.token,
                 statusMessage = saveState.message,
+                showConfidence = showConfidence,
                 onSave = {
                     viewModel.save(
                         RecognitionResult(
@@ -434,6 +449,7 @@ private fun RecognitionResultCard(
     isSaving: Boolean,
     isSaved: Boolean,
     statusMessage: String?,
+    showConfidence: Boolean,
     onSave: () -> Unit
 ) {
     Column(
@@ -479,24 +495,27 @@ private fun RecognitionResultCard(
         Spacer(Modifier.height(17.dp))
         HorizontalDivider(color = BorderColor, thickness = 1.dp)
 
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "识别置信度",
-                color = TextHint,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = String.format(
-                    Locale.getDefault(),
-                    "%.1f%%",
-                    outcome.confidence * 100f
-                ),
-                color = GreenPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
+        // 关闭"显示识别置信度"后隐藏该行，不影响后端返回结果
+        if (showConfidence) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "识别置信度",
+                    color = TextHint,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = String.format(
+                        Locale.getDefault(),
+                        "%.1f%%",
+                        outcome.confidence * 100f
+                    ),
+                    color = GreenPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         Spacer(Modifier.height(15.dp))
@@ -569,4 +588,23 @@ private fun ImageBitmap.toJpegBytes(maxSide: Int = 1024, quality: Int = 85): Byt
     val output = ByteArrayOutputStream()
     scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
     return output.toByteArray()
+}
+
+// 识别成功后的轻微震动，兼容不同系统版本；无马达的设备直接跳过
+@Suppress("DEPRECATION")
+private fun vibrateOnce(context: Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+            ?.defaultVibrator
+    } else {
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    } ?: return
+
+    if (!vibrator.hasVibrator()) return
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createOneShot(60L, VibrationEffect.DEFAULT_AMPLITUDE))
+    } else {
+        vibrator.vibrate(60L)
+    }
 }
