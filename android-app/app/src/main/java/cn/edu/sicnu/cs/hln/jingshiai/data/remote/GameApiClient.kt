@@ -20,9 +20,9 @@ object GameApiClient {
     /**
      * 后端地址：
      * - Android 模拟器访问本机电脑：http://10.0.2.2:8084/
-     * - 真机同局域网：改成电脑的局域网 IP，例如 http://192.168.1.10:8084/
+     * - 真机同局域网：改成电脑的局域网 IP
      */
-    const val BASE_URL = "http://10.0.2.2:8084/"
+    const val BASE_URL = "http://192.168.43.24:8084/"
 
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
