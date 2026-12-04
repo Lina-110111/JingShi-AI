@@ -288,7 +288,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val userId = sessionManager.currentSession()?.userId
+            val session = sessionManager.currentSession()
+            val userId = session?.userId
             if (userId == null) {
                 PendingSaveStore.stage(PendingSave.Game(result))
                 _uiState.update {
@@ -319,6 +320,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     token = result.token,
                     type = PendingSaveType.Game
                 )
+                // 本地已保存成功，再把这一局同步到后端 MySQL；失败只记日志，不干扰玩家
+                session?.accessToken?.let { token ->
+                    GameApiClient.submitRecord(
+                        mode = state.mode.name,
+                        score = result.score,
+                        correctCount = result.correctCount,
+                        totalCount = result.totalCount,
+                        token = token
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
