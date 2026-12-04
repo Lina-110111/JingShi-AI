@@ -77,33 +77,5 @@ object GameApiClient {
     }.onFailure {
         Log.w(TAG, "全量题库拉取失败，使用本地题库：${it.message}")
     }.getOrNull()
-
-    /**
-     * 把一局成绩同步到后端 MySQL。
-     *
-     * 本地 Room 已经保存成功才会调用这里，所以失败只记日志：
-     * 后端没启动、未登录、令牌过期都不影响本地成绩记录。
-     */
-    suspend fun submitRecord(
-        mode: String,
-        score: Int,
-        correctCount: Int,
-        totalCount: Int,
-        token: String
-    ): Boolean = runCatching {
-        api.saveRecord(
-            authorization = "Bearer $token",
-            body = SaveRecordRequestDto(
-                mode = mode,
-                score = score,
-                correctCount = correctCount,
-                totalCount = totalCount
-            )
-        ).success
-    }.onSuccess {
-        Log.i(TAG, "成绩已同步后端：$mode $score 分")
-    }.onFailure {
-        Log.w(TAG, "成绩同步后端失败，仅保留本地记录：${it.message}")
-    }.getOrDefault(false)
 }
 
