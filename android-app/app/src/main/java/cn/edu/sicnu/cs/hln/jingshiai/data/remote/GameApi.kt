@@ -2,10 +2,7 @@ package cn.edu.sicnu.cs.hln.jingshiai.data.remote
 
 import cn.edu.sicnu.cs.hln.jingshiai.game.GarbageItem
 import com.google.gson.annotations.SerializedName
-import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Header
-import retrofit2.http.POST
 import retrofit2.http.Query
 
 /**
@@ -23,13 +20,6 @@ interface GameApi {
     /** 全部题库，可选按分类、难度筛选 */
     @GET("api/v1/garbage/list")
     suspend fun list(@Query("category") category: Int? = null, @Query("level") level: Int? = null): ListResponse
-
-    /** 上传一局成绩，必须带登录后的 JWT 令牌 */
-    @POST("api/v1/game/records")
-    suspend fun saveRecord(
-        @Header("Authorization") authorization: String,
-        @Body body: SaveRecordRequestDto
-    ): SaveRecordResponseDto
 }
 
 data class GarbageItemDto(
@@ -71,18 +61,4 @@ data class ListResponse(
     val success: Boolean,
     val message: String,
     val data: GarbageListData
-)
-
-/** 成绩上传请求体，字段与后端 SaveRecordRequest 一一对应 */
-data class SaveRecordRequestDto(
-    val mode: String,
-    val score: Int,
-    @SerializedName("correct_count") val correctCount: Int,
-    @SerializedName("total_count") val totalCount: Int
-)
-
-/** 成绩上传响应：只关心是否成功，其余字段由 Gson 忽略 */
-data class SaveRecordResponseDto(
-    val success: Boolean = false,
-    val message: String = ""
 )
